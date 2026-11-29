@@ -6544,39 +6544,31 @@ window.toggleManualCrate = async function(crateId, isChecked) {
         let next;
         if (direction === 'add-to-crate') {
             const qty = Math.max(0, Number(movement.qty)||0);
-            const available = liveBox + liveWrap + livePunch + liveCut;
-            if (available < qty) {
-                throw new Error(`${movement.profile} / ${movement.itemCode}: not enough stock across Box, Wrapping, Punching and Cutting. Available: ${available} Pcs; required: ${qty} Pcs. No partial crate completion was applied.`);
-            }
-            // Consume in the requested order: Box -> Wrapping -> Punching -> Cutting.
-            let remaining = qty;
-            const boxTake = Math.min(liveBox, remaining); remaining -= boxTake;
-            const wrapTake = Math.min(liveWrap, remaining); remaining -= wrapTake;
-            const punchTake = Math.min(livePunch, remaining); remaining -= punchTake;
-            const cutTake = Math.min(liveCut, remaining); remaining -= cutTake;
-            if (remaining > 0) throw new Error(`Could not allocate ${remaining} Pcs for ${movement.itemCode}. No partial crate completion was applied.`);
+            if (qty <= 0) throw new Error(`Invalid crate quantity for ${movement.itemCode}.`);
+            // Manual completion: add the crate's recorded PCS directly to Crate Stage.
+            // Do not consume Box/Wrapping/Punching/Cutting stock here.
             next = {
-                box_qty:liveBox-boxTake,
-                wrap_qty:liveWrap-wrapTake,
-                punch_qty:livePunch-punchTake,
-                cut_qty:liveCut-cutTake,
+                box_qty:liveBox,
+                wrap_qty:liveWrap,
+                punch_qty:livePunch,
+                cut_qty:liveCut,
                 crate_qty:liveCrate+qty
             };
-            movement.boxDeducted = boxTake;
-            movement.wrapDeducted = wrapTake;
-            movement.punchDeducted = punchTake;
-            movement.cutDeducted = cutTake;
+            movement.boxDeducted = 0;
+            movement.wrapDeducted = 0;
+            movement.punchDeducted = 0;
+            movement.cutDeducted = 0;
             movement.crateAdded = qty;
         } else {
-            // If crate stock has already been shipped/consumed, refuse to create negative stock.
+            // Undo manual completion: return this crate's PCS from Crate Stage to Box Stage.
             if (liveCrate < deltaCrate) {
                 throw new Error(`${movement.profile} / ${movement.itemCode}: cannot unmark safely. Crate Stage has ${liveCrate} Pcs but ${deltaCrate} Pcs must be returned.`);
             }
             next = {
-                box_qty:liveBox+deltaBox,
-                wrap_qty:liveWrap+deltaWrap,
-                punch_qty:livePunch+deltaPunch,
-                cut_qty:liveCut+deltaCut,
+                box_qty:liveBox+deltaCrate,
+                wrap_qty:liveWrap,
+                punch_qty:livePunch,
+                cut_qty:liveCut,
                 crate_qty:liveCrate-deltaCrate
             };
         }
