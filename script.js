@@ -6599,7 +6599,21 @@ window.toggleManualCrate = async function(crateId, isChecked) {
             if (previous) return showToast('This crate is already marked complete.', 'warning');
             const crateLines = getPackingContainerRecords(activePackingMonth, activePackingContainer)
                 .filter(p => String(p.crateNo||'').trim() === String(crateId||'').trim());
-            if (!crateLines.length) return showToast('No Packing List records were found for this crate.', 'warning');
+
+            // Allow an Admin to manually mark the displayed crate complete when the
+            // PL row lookup is unavailable/mismatched. This fallback records only
+            // the completion flag; it intentionally does not alter Master Catalog stock.
+            if (!crateLines.length) {
+                globalManualCrates[stateKey] = {
+                    qty:0, month:activePackingMonth, container:activePackingContainer,
+                    crateNo:crateId, completedAt:new Date().toISOString(),
+                    stockMovements:[], manualOnly:true
+                };
+                if (!await window.saveManualCratesToDB()) throw new Error('Could not save manual crate completion.');
+                showToast(`Crate ${crateId} manually marked complete (stock was not changed).`, 'success');
+                renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
+                return;
+            }
 
             const grouped = new Map();
             for (const line of crateLines) {
