@@ -2393,11 +2393,15 @@ function nextPlExportExcel(){
   if(typeof XLSX==='undefined'||!XLSX.utils||!XLSX.writeFile)return showToast('Excel export library is not loaded.','error');
   const out=rows.map(r=>({
     'PO Date':r.date,'PO Number':r.poNumber,Profile:r.profile,'Item Code':r.itemCode,'Length (mm)':r.length,
-    'Pending Shipment (Pcs)':Math.floor(r.pendingQty),'Total Stock Balance (Pcs)':Math.floor(r.stockTotal),
+    'Shipment Balance (Pcs)':Math.floor(r.pendingQty),'Shipment Balance (kg)':Number((Math.max(0,r.pendingQty)*Math.max(0,r.unitWeight)).toFixed(2)),
+    'Unit Weight (kg/Pcs)':Number(Math.max(0,r.unitWeight).toFixed(4)),
+    'Total Stock Balance (Pcs)':Math.floor(r.stockTotal),
     'Cut Stock (Pcs)':Math.floor(r.stockCut),'Punch Stock (Pcs)':Math.floor(r.stockPunch),
     'Ready Stock — Wrapping + Box (Pcs)':Math.floor(r.stockWrap+r.stockBox),
-    'Next PL Qty (Pcs)':Math.floor(r.selectedQty),'Pending Cut (Pcs)':Math.floor(r.planNeedCutQty),
-    'Remaining PO Balance (Pcs)':Math.max(0,Math.floor(r.pendingQty-r.selectedQty))
+    'Next PL Qty (Pcs)':Math.floor(r.selectedQty),'Next PL Weight (kg)':Number((Math.max(0,r.selectedQty)*Math.max(0,r.unitWeight)).toFixed(2)),
+    'Pending Cut (Pcs)':Math.floor(r.planNeedCutQty),
+    'Remaining PO Balance (Pcs)':Math.max(0,Math.floor(r.pendingQty-r.selectedQty)),
+    'Remaining PO Balance (kg)':Number((Math.max(0,r.pendingQty-r.selectedQty)*Math.max(0,r.unitWeight)).toFixed(2))
   }));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(out),'Next PL Manual Plan');
   XLSX.writeFile(wb,`AIS_Next_PL_Manual_Planning_${new Date().toISOString().slice(0,10)}.xlsx`);
@@ -2439,7 +2443,8 @@ function switchTab(tabId, btn) {
       if (tabId === 'balanceWorkTab') renderBalanceWorkTable();
       if (tabId === 'teamProductionTab') { renderDailyTeamPerformance(); setTimeout(renderDailyTeamPerformance, 300); } 
       if (tabId === 'cardboardTab') renderCardboardStock();
-      if (tabId === 'extrusionTab') { resetExtrusionForm(); renderExtrusionModule(false); loadExtrusionReceipts(false); switchExtrusionSubTab('exPlantInSubTab',document.querySelector('.extrusion-sub-btn[onclick*="exPlantInSubTab"]')); } 
+      if (tabId === 'extrusionTab') { resetExtrusionForm(); renderExtrusionModule(false); loadExtrusionReceipts(false); switchExtrusionSubTab('exPlantInSubTab',document.querySelector('.extrusion-sub-btn[onclick*="exPlantInSubTab"]')); }
+      if (tabId === 'wipTab') { resetWipProfileForm(); resetWipExtrusionForm(); loadWipEntries(false); } 
       if (tabId === 'historyTab') renderHistoryData(); 
       if (tabId === 'masterListTab') renderMasterCatalog(); 
       if (tabId === 'poManagementTab') { updatePoFilters(); renderPoDetailsTable(); renderPoCharts(); } 
@@ -4509,6 +4514,54 @@ function parseCardboardType(type){
 function cardboardType(profile,itemCode,length){ return `Pr: ${String(profile||'').trim()} | Item: ${String(itemCode||'-').trim()} | L: ${String(length||'').trim()}`; }
 function cardboardRowsFor(profile,itemCode,length){ return cardboardStockList.filter(c=>normalizeCardboardMatch(c.type,{profile,itemCode,length})); }
 function getCardboardTransactionsBalance(profile,itemCode,length){ const rows=cardboardRowsFor(profile,itemCode,length); const opening=(cardboardOpeningBalances||[]).filter(c=>normalizeCardboardMatch(c.cb_type,{profile,itemCode,length})).reduce((s,c)=>s+(Number(c.opening_boxes)||0),0); return {incoming:opening+rows.reduce((a,c)=>a+(Number(c.incoming)||0),0),used:rows.reduce((a,c)=>a+(Number(c.used)||0),0),opening}; }
+function exportCurrentCardboardBalanceExcel(){
+  try{
+    // Build the export from the same live in-memory records used by the visible balance table.
+    // These arrays are populated from Supabase during the app's normal data sync.
+    const groups={};
+    (masterData||[]).forEach(m=>{
+      const profile=String(m.profile??'').trim();
+      const itemCode=String(m.itemCode||'').trim()||'-';
+      const length=m.length;
+      const key=`${profile}|${itemCode}|${cleanLen(length)}`;
+      if(!groups[key]) groups[key]={profile,itemCode,length,material:m.material||'-',capacity:getMasterPcsPerBox(m)};
+    });
+    (cardboardStockList||[]).forEach(c=>{
+      const x=parseCardboardType(c.type);
+      const key=`${x.profile}|${x.itemCode}|${cleanLen(x.length)}`;
+      if(!groups[key]) groups[key]={profile:x.profile,itemCode:x.itemCode||'-',length:x.length,material:'-',capacity:100};
+    });
+    (cardboardOpeningBalances||[]).forEach(c=>{
+      const x=parseCardboardType(c.cb_type);
+      const key=`${x.profile}|${x.itemCode}|${cleanLen(x.length)}`;
+      if(!groups[key]) groups[key]={profile:x.profile,itemCode:x.itemCode||'-',length:x.length,material:'-',capacity:100};
+    });
+    const rows=Object.values(groups).sort((a,b)=>
+      String(a.profile).localeCompare(String(b.profile),undefined,{numeric:true})||
+      String(a.itemCode).localeCompare(String(b.itemCode),undefined,{numeric:true})||
+      String(a.length).localeCompare(String(b.length),undefined,{numeric:true})
+    ).map(g=>{
+      const balance=getCardboardTransactionsBalance(g.profile,g.itemCode,g.length);
+      return {
+        'Material Code':g.material||'-',
+        'Profile':g.profile||'-',
+        'Item Code':g.itemCode||'-',
+        'Length (mm)':Number(cleanLen(g.length))||g.length||'-',
+        'Pcs for Box':Number(g.capacity)||0,
+        'Total IN (Boxes)':Number(balance.incoming)||0,
+        'Total OUT (Boxes)':Number(balance.used)||0,
+        'Current Cardboard Balance (Boxes)':Number(balance.incoming||0)-Number(balance.used||0)
+      };
+    });
+    if(!rows.length){showToast('No cardboard stock records available to export.','warning');return;}
+    const filename=`AIS_Cardboard_Current_Stock_${new Date().toISOString().slice(0,10)}`;
+    exportTableToExcel(rows,filename,'Current Cardboard Stock');
+  }catch(e){
+    console.error('Current cardboard stock Excel export failed:',e);
+    showToast(dbErrorMessage(e,'Could not export current cardboard stock.'),'error');
+  }
+}
+
 function renderCardboardStock(){
   const totalEl=document.getElementById('totalCardboardStockDisplay');
   const groups={};
@@ -12629,3 +12682,152 @@ window.exportStockPdf = function() {
   const mode = stockShiftSnapshotState.mode === 'snapshot' ? 'Saved Shift Snapshot' : 'LIVE Current Stock (no snapshot)';
   exportDataToPdf(data, `AIS_Current_Stock_${s.date}_${s.shift}`, `AIS Tracker - Current Stock`, `${s.date} · ${s.shift} Shift · ${mode}`);
 };
+
+
+/* =====================================================================
+   AIS WIP MANAGEMENT — additive monthly opening WIP ledger
+   Profile WIP updates the matching Master Catalog stage quantity.
+   Extrusion WIP is posted to the existing physical stock movement ledger.
+   Existing production, receipt, movement and shipment history is untouched.
+   ===================================================================== */
+let aisWipEntries=[];
+let aisWipEntriesLoaded=false;
+let aisWipLoading=false;
+const AIS_WIP_STAGE_LABELS={cut_qty:'Cut',punch_qty:'Punch',wrap_qty:'Wrapping',box_qty:'Box',crate_qty:'Crate'};
+function aisLocalDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function aisWipMonthStart(date){return String(date||aisLocalDate()).slice(0,7)+'-01';}
+function aisWipSetDefaultDates(){const first=aisWipMonthStart(aisLocalDate());['wipProfileDate','wipExtrusionDate'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=first;});}
+function aisWipValidateFirstDay(date){return /^\d{4}-\d{2}-01$/.test(String(date||''));}
+function switchWipSubTab(id,btn){document.querySelectorAll('#wipTab .extrusion-sub-content').forEach(x=>x.style.display='none');document.querySelectorAll('#wipTab .extrusion-sub-btn').forEach(x=>x.classList.remove('active'));const el=document.getElementById(id);if(el)el.style.display='block';if(btn)btn.classList.add('active');aisWipSetDefaultDates();if(aisWipEntriesLoaded)renderWipTables();}
+function wipMonthForTab(id){return aisWipMonthStart(document.getElementById(id)?.value||aisLocalDate());}
+function wipShowNotice(id,msg,isError=false){const el=document.getElementById(id);if(!el)return;el.style.display='block';el.textContent=msg;el.style.color=isError?'#b91c1c':'#047857';}
+function resetWipProfileForm(){aisWipSetDefaultDates();const ids=['wipProfileCode','wipProfileLength','wipProfileItem','wipProfileStage'];ids.forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});const q=document.getElementById('wipProfileQty');if(q)q.value='';const n=document.getElementById('wipProfileNote');if(n)n.value='';populateWipProfileOptions();}
+function resetWipExtrusionForm(){aisWipSetDefaultDates();['wipExtrusionProfile','wipExtrusionLength'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});['wipExtrusionTrolley','wipExtrusionQty','wipExtrusionNote'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});populateWipExtrusionProfiles();}
+function populateWipProfileOptions(){const s=document.getElementById('wipProfileCode');if(!s)return;const old=s.value;s.innerHTML='<option value="">Select profile</option>';[...new Set((masterData||[]).map(m=>String(m.profile||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).forEach(v=>s.add(new Option(v,v)));if([...s.options].some(o=>o.value===old))s.value=old;}
+function populateWipProfileItems(){
+  const p=document.getElementById('wipProfileCode')?.value||'',
+        len=document.getElementById('wipProfileLength'),
+        item=document.getElementById('wipProfileItem');
+  if(!len||!item)return;
+  len.innerHTML='<option value="">Select length</option>';
+  item.innerHTML='<option value="">Select length first</option>';
+  item.disabled=true;
+  const rows=(masterData||[]).filter(m=>String(m.profile||'').trim()===p);
+  [...new Set(rows.map(m=>String(m.length||'').trim()).filter(Boolean))]
+    .sort((a,b)=>Number(a)-Number(b))
+    .forEach(v=>len.add(new Option(v,v)));
+}
+function populateWipProfileItemForLength(){
+  const p=document.getElementById('wipProfileCode')?.value||'',
+        l=document.getElementById('wipProfileLength')?.value||'',
+        item=document.getElementById('wipProfileItem');
+  if(!item)return;
+  item.innerHTML='<option value="">Select item code</option>';
+  item.disabled=true;
+  if(!p||!l){item.innerHTML='<option value="">Select length first</option>';return;}
+  const rows=(masterData||[]).filter(m=>
+    String(m.profile||'').trim()===p && cleanLen(m.length)===cleanLen(l)
+  );
+  const codes=[...new Set(rows.map(m=>String(m.itemCode||'').trim()).filter(Boolean))].sort();
+  codes.forEach(v=>item.add(new Option(v,v)));
+  if(codes.length===1){
+    item.value=codes[0];
+    item.disabled=false;
+    validateWipProfileMatch();
+  }else if(codes.length>1){
+    item.disabled=false;
+    item.selectedIndex=0;
+  }else{
+    item.innerHTML='<option value="">No matching item code in Master Catalog</option>';
+  }
+}
+function validateWipProfileMatch(){const p=document.getElementById('wipProfileCode')?.value||'',l=document.getElementById('wipProfileLength')?.value||'',i=document.getElementById('wipProfileItem')?.value||'';const rows=(masterData||[]).filter(m=>String(m.profile||'').trim()===p&&cleanLen(m.length)===cleanLen(l)&&String(m.itemCode||'').trim()===i);return rows.length===1?rows[0]:null;}
+function populateWipExtrusionProfiles(){const s=document.getElementById('wipExtrusionProfile');if(!s)return;const old=s.value;s.innerHTML='<option value="">Select profile</option>';[...new Set(extrusionMasterRows().map(m=>String(m.profile).trim()))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).forEach(v=>s.add(new Option(v,v)));if([...s.options].some(o=>o.value===old))s.value=old;}
+function populateWipExtrusionLengths(){const p=document.getElementById('wipExtrusionProfile')?.value||'',s=document.getElementById('wipExtrusionLength');if(!s)return;const old=s.value;s.innerHTML='<option value="">Select extrusion length</option>';[...new Set(extrusionMasterRows().filter(m=>String(m.profile).trim()===p).map(m=>extrusionLen(m.exLength)).filter(Boolean))].sort((a,b)=>a-b).forEach(v=>s.add(new Option(v.toLocaleString(),String(v))));if([...s.options].some(o=>o.value===old))s.value=old;}
+async function loadWipEntries(showMessage=false){if(aisWipLoading)return;aisWipLoading=true;aisWipSetDefaultDates();try{const {data,error}=await supabaseClient.from('ais_wip_entries').select('*').order('wip_date',{ascending:false}).order('profile',{ascending:true}).order('profile_length',{ascending:true}).order('item_code',{ascending:true});if(error)throw error;aisWipEntries=(data||[]).map(r=>({...r,qty:Number(r.qty)||0,profile_length:Number(r.profile_length)||0}));aisWipEntriesLoaded=true;populateWipProfileOptions();populateWipExtrusionProfiles();renderWipTables();if(showMessage)showToast('WIP entries refreshed.','success');}catch(e){aisWipEntriesLoaded=false;const msg=`WIP table is not ready: ${e?.message||e}. Run supabase_ais_wip_management_v1.sql in Supabase SQL Editor, then refresh.`;wipShowNotice('wipProfileNotice',msg,true);wipShowNotice('wipExtrusionNotice',msg,true);const a=document.getElementById('wipProfileBody'),b=document.getElementById('wipExtrusionBody');if(a)a.innerHTML=`<tr><td colspan="9">${escapeHtml(msg)}</td></tr>`;if(b)b.innerHTML=`<tr><td colspan="6">${escapeHtml(msg)}</td></tr>`;if(showMessage)showToast(msg,'error');}finally{aisWipLoading=false;}}
+function renderWipTables(){renderWipProfileTable();renderWipExtrusionTable();aisWipApplyRoleAccess();}
+function aisWipApplyRoleAccess(){const admin=currentUserRole==='Admin';['wipProfileForm','wipExtrusionForm'].forEach(id=>{const f=document.getElementById(id);if(f)f.style.display=admin?'grid':'none';});['wipProfileNotice','wipExtrusionNotice'].forEach(id=>{const n=document.getElementById(id);if(n&& !admin){n.style.display='block';n.textContent='Planner / viewer access: WIP records are read-only. Admin can enter and update WIP quantities.';n.style.color='#075985';}});}
+function getWipProfileStageSummary(){const month=wipMonthForTab('wipProfileDate'),key=month.slice(0,7),stages=['cut_qty','punch_qty','wrap_qty','box_qty','crate_qty'];const entries=aisWipEntries.filter(r=>r.wip_type==='PROFILE'&&String(r.wip_date||'').startsWith(key));const groups=new Map();for(const r of entries){const profile=String(r.profile||'').trim(),length=cleanLen(r.profile_length),item=String(r.item_code||'').trim(),k=`${profile}|${length}|${item}`;if(!groups.has(k))groups.set(k,{profile,length,item,stageTotals:{},total:0});const g=groups.get(k);g.stageTotals[r.stage]=(g.stageTotals[r.stage]||0)+(Number(r.qty)||0);g.total+=Number(r.qty)||0;}return [...groups.values()].sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})||a.length-b.length||a.item.localeCompare(b.item,undefined,{numeric:true})).map(g=>({...g,stages}));}
+function renderWipProfileTable(){
+  const body=document.getElementById('wipProfileBody');
+  if(!body)return;
+  const groups=getWipProfileStageSummary();
+  const stages=['cut_qty','punch_qty','wrap_qty','box_qty','crate_qty'];
+  const totals=Object.fromEntries(stages.map(k=>[k,0]));
+  let grandTotal=0;
+  body.innerHTML=groups.map(g=>{
+    const values=stages.map(stage=>Number(g.stageTotals[stage])||0);
+    values.forEach((v,i)=>totals[stages[i]]+=v);
+    grandTotal+=Number(g.total)||0;
+    return `<tr><td><b>${escapeHtml(g.profile)}</b></td><td>${Number(g.length).toLocaleString()}</td><td>${escapeHtml(g.item)}</td>${values.map(v=>`<td>${v.toLocaleString()}</td>`).join('')}<td class="wip-profile-total"><b>${(Number(g.total)||0).toLocaleString()}</b></td></tr>`;
+  }).join('')||'<tr><td colspan="9">No Profile WIP entries for this month.</td></tr>';
+  const foot=document.getElementById('wipProfileFoot');
+  if(foot)foot.innerHTML=groups.length?`<tr><th colspan="3" style="text-align:right">MONTH TOTAL</th>${stages.map(k=>`<th>${totals[k].toLocaleString()}</th>`).join('')}<th>${grandTotal.toLocaleString()} PCS</th></tr>`:'';
+  const c=document.getElementById('wipProfileCount');
+  if(c)c.textContent=`${groups.length} profile / length / item lines · ${grandTotal.toLocaleString()} PCS`;
+}
+function renderWipExtrusionTable(){const body=document.getElementById('wipExtrusionBody');if(!body)return;const month=wipMonthForTab('wipExtrusionDate'),monthKey=month.slice(0,7),rows=(extrusionMasterRows()).reduce((acc,m)=>{const p=String(m.profile).trim(),l=extrusionLen(m.exLength),k=`${p}|${l}`;if(!acc.some(x=>x.key===k))acc.push({key:k,profile:p,length:l});return acc;},[]).sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})||a.length-b.length);const wip=aisWipEntries.filter(r=>r.wip_type==='EXTRUSION'&&String(r.wip_date||'').startsWith(monthKey));body.innerHTML=rows.length?rows.map(g=>{const found=wip.filter(r=>String(r.profile).trim()===g.profile&&extrusionLen(r.profile_length)===g.length),qty=found.reduce((s,r)=>s+r.qty,0),trolley=[...new Set(found.map(r=>String(r.trolley_no||'').trim()).filter(Boolean))].join(', '),dates=[...new Set(found.map(r=>r.wip_date))].join(', '),notes=[...new Set(found.map(r=>r.note||'WIP'))].join('; ');return `<tr><td><b>${escapeHtml(g.profile)}</b></td><td>${g.length.toLocaleString()}</td><td><b>${qty.toLocaleString()}</b></td><td>${escapeHtml(trolley||'-')}</td><td>${escapeHtml(dates||'-')}</td><td>${escapeHtml(notes||'WIP')}</td></tr>`;}).join(''):'<tr><td colspan="6">No extrusion profile / length rows found in Master Catalog.</td></tr>';const total=rows.reduce((s,g)=>s+wip.filter(r=>String(r.profile).trim()===g.profile&&extrusionLen(r.profile_length)===g.length).reduce((a,r)=>a+r.qty,0),0),foot=document.getElementById('wipExtrusionFoot');if(foot)foot.innerHTML=rows.length?`<tr><th colspan="2" style="text-align:right">MONTH TOTAL</th><th>${total.toLocaleString()}</th><th colspan="3">${rows.length} Master Catalog profile / length lines</th></tr>`:'';const c=document.getElementById('wipExtrusionCount');if(c)c.textContent=`${rows.length} profile / length lines`;}
+async function saveWipProfileEntry(){if(isAppBusy)return;if(currentUserRole!=='Admin')return showToast('Admin access is required to enter WIP.','warning');const date=document.getElementById('wipProfileDate').value,p=document.getElementById('wipProfileCode').value,l=cleanLen(document.getElementById('wipProfileLength').value),item=document.getElementById('wipProfileItem').value,stage=document.getElementById('wipProfileStage').value,qty=Number(document.getElementById('wipProfileQty').value),note=document.getElementById('wipProfileNote').value.trim(),cat=validateWipProfileMatch();if(!aisWipValidateFirstDay(date))return showToast('WIP date must be the first day of the selected month (01).','warning');if(!cat||!cat.db_id)return showToast('Select an exact Profile + Length + Item Code match from Master Catalog.','warning');if(!AIS_WIP_STAGE_LABELS[stage]||!Number.isSafeInteger(qty)||qty<=0)return showToast('Select a stage and enter a positive whole-number PCS quantity.','warning');const before={cut_qty:Number(cat.cutQty)||0,punch_qty:Number(cat.punchQty)||0,wrap_qty:Number(cat.wrapQty)||0,box_qty:Number(cat.boxQty)||0,crate_qty:Number(cat.crateQty)||0},after={...before,[stage]:before[stage]+qty},payload={wip_type:'PROFILE',wip_date:date,month_start:aisWipMonthStart(date),profile:String(cat.profile).trim(),profile_length:cleanLen(cat.length),item_code:String(cat.itemCode).trim(),stage,qty,trolley_no:'',note:note||'WIP'};if(!Number.isSafeInteger(after[stage]))return showToast('PCS quantity exceeds the supported whole-number range.','error');const btn=document.getElementById('wipProfileSaveBtn');isAppBusy=true;if(btn){btn.disabled=true;btn.textContent='Saving…';}let logId=null;try{const {data:log,error:logErr}=await supabaseClient.from('ais_wip_entries').insert([payload]).select('*').single();if(logErr)throw logErr;logId=log.id;const {error:stockErr}=await supabaseClient.from('master_catalog').update(after).eq('id',cat.db_id);if(stockErr)throw stockErr;Object.assign(cat,{cutQty:after.cut_qty,punchQty:after.punch_qty,wrapQty:after.wrap_qty,boxQty:after.box_qty,crateQty:after.crate_qty});aisWipEntries.unshift({...log,qty});aisWipEntriesLoaded=true;renderWipTables();renderProfileSummaryTable();renderBalanceWorkTable();resetWipProfileForm();showToast(`${qty.toLocaleString()} PCS added to ${AIS_WIP_STAGE_LABELS[stage]} stock for ${p} / ${item} / ${l} mm.`,'success');}catch(e){if(logId){try{await supabaseClient.from('ais_wip_entries').delete().eq('id',logId);}catch(rb){console.error('WIP profile log rollback failed',rb);}}try{await supabaseClient.from('master_catalog').update(before).eq('id',cat.db_id);}catch(rb){console.error('WIP profile stock rollback failed',rb);}showToast(`Profile WIP save failed: ${e?.message||e}`,'error');}finally{isAppBusy=false;if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save Profile WIP';}}}
+async function saveWipExtrusionEntry(){if(isAppBusy)return;if(currentUserRole!=='Admin')return showToast('Admin access is required to enter WIP.','warning');if(!extrusionStockMovementsLoaded||!extrusionMonthlyOpeningBalancesLoaded)return showToast('Extrusion stock ledger/monthly opening is not ready. Complete the existing extrusion migrations first.','error');const date=document.getElementById('wipExtrusionDate').value,p=document.getElementById('wipExtrusionProfile').value,l=extrusionLen(document.getElementById('wipExtrusionLength').value),trolley=document.getElementById('wipExtrusionTrolley').value.trim(),qty=Number(document.getElementById('wipExtrusionQty').value),note=document.getElementById('wipExtrusionNote').value.trim();if(!aisWipValidateFirstDay(date))return showToast('WIP date must be the first day of the selected month (01).','warning');if(!extrusionMasterRows().some(m=>String(m.profile).trim()===p&&extrusionLen(m.exLength)===l))return showToast('Select a profile and extrusion length from Master Catalog.','warning');if(!Number.isSafeInteger(qty)||qty<=0)return showToast('Enter a positive whole-number extrusion quantity.','warning');const entry={wip_type:'EXTRUSION',wip_date:date,month_start:aisWipMonthStart(date),profile:p,profile_length:l,item_code:'',stage:'',qty,trolley_no:trolley,note:note||'WIP'},move={movement_date:date,profile:p,extrusion_length:l,movement_type:'IN',qty_change:qty,trolley_no:trolley,note:'WIP'+(note?' — '+note:'')};const btn=document.getElementById('wipExtrusionSaveBtn');isAppBusy=true;if(btn){btn.disabled=true;btn.textContent='Saving…';}let entryId=null;try{const {data:log,error:logErr}=await supabaseClient.from('ais_wip_entries').insert([entry]).select('*').single();if(logErr)throw logErr;entryId=log.id;const {data:movement,error:moveErr}=await supabaseClient.from('extrusion_stock_movements').insert([move]).select('*').single();if(moveErr)throw moveErr;const normalized={...movement,profile:String(movement.profile||''),extrusion_length:extrusionLen(movement.extrusion_length),qty_change:Number(movement.qty_change)||0,trolley_no:movement.trolley_no||''};extrusionStockMovements.unshift(normalized);aisWipEntries.unshift({...log,qty});aisWipEntriesLoaded=true;renderWipTables();populateExtrusionFilters();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();renderCurrentPlExtrusionRequirement(false);resetWipExtrusionForm();showToast(`${qty.toLocaleString()} extrusions added to ${p} / ${l} mm stock. Note: WIP.`,'success');}catch(e){if(entryId){try{await supabaseClient.from('ais_wip_entries').delete().eq('id',entryId);}catch(rb){console.error('WIP extrusion log rollback failed',rb);}}showToast(`Extrusion WIP save failed: ${e?.message||e}`,'error');}finally{isAppBusy=false;if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save Extrusion WIP';}}}
+function getWipProfileExportRows(){
+  return getWipProfileStageSummary().map(g=>({
+    'Profile':g.profile,
+    'Length (mm)':g.length,
+    'Item Code':g.item,
+    'Cut (PCS)':Number(g.stageTotals.cut_qty)||0,
+    'Punch (PCS)':Number(g.stageTotals.punch_qty)||0,
+    'Wrapping (PCS)':Number(g.stageTotals.wrap_qty)||0,
+    'Box (PCS)':Number(g.stageTotals.box_qty)||0,
+    'Crate (PCS)':Number(g.stageTotals.crate_qty)||0,
+    'Total PCS':Number(g.total)||0
+  }));
+}
+function getWipExtrusionExportRows(){const month=wipMonthForTab('wipExtrusionDate'),key=month.slice(0,7),entries=aisWipEntries.filter(r=>r.wip_type==='EXTRUSION'&&String(r.wip_date||'').startsWith(key));return [...new Map(extrusionMasterRows().map(m=>[`${String(m.profile).trim()}|${extrusionLen(m.exLength)}`,{profile:String(m.profile).trim(),length:extrusionLen(m.exLength)}])).values()].sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})||a.length-b.length).map(g=>{const rows=entries.filter(r=>String(r.profile).trim()===g.profile&&extrusionLen(r.profile_length)===g.length);return {'Profile':g.profile,'Extrusion Length (mm)':g.length,'WIP Qty (Extrusions)':rows.reduce((s,r)=>s+r.qty,0),'Trolley No.':[...new Set(rows.map(r=>r.trolley_no).filter(Boolean))].join(', '),'WIP Date':[...new Set(rows.map(r=>r.wip_date))].join(', '),'Note':[...new Set(rows.map(r=>r.note||'WIP'))].join('; ')||'WIP'};});}
+function exportWipProfileExcel(){const rows=getWipProfileExportRows();if(!rows.length)return showToast('No Profile WIP rows for this month.','warning');exportTableToExcel(rows,'AIS_Profile_WIP_'+wipMonthForTab('wipProfileDate'),'Profile WIP');}
+function exportWipExtrusionExcel(){const rows=getWipExtrusionExportRows();if(!rows.length)return showToast('No Master Catalog extrusion lengths to export.','warning');exportTableToExcel(rows,'AIS_Extrusion_WIP_'+wipMonthForTab('wipExtrusionDate'),'Extrusion WIP');}
+function printWipProfile(){const rows=getWipProfileExportRows();if(!rows.length)return showToast('No Profile WIP rows to print.','warning');exportDataToPdf(rows,'AIS_Profile_WIP','AIS Tracker — Profile WIP',`Month: ${wipMonthForTab('wipProfileDate')}`);}
+function printWipExtrusion(){const rows=getWipExtrusionExportRows();if(!rows.length)return showToast('No Extrusion WIP rows to print.','warning');exportDataToPdf(rows,'AIS_Extrusion_WIP','AIS Tracker — Extrusion WIP',`Month: ${wipMonthForTab('wipExtrusionDate')}`);}
+async function resetExtrusionStockToZero(){if(currentUserRole!=='Admin')return showToast('Admin access is required to reset extrusion stock.','warning');if(isAppBusy)return;if(!extrusionStockMovementsLoaded||!extrusionMonthlyOpeningBalancesLoaded)return showToast('Extrusion stock ledger/monthly opening is not ready. Reset is blocked.','error');const groups=extrusionStockSummary(),positive=groups.filter(g=>Number(g.stock)>0);if(!positive.length)return showToast('All visible extrusion stock balances are already zero.','info');const total=positive.reduce((s,g)=>s+Number(g.stock||0),0);if(!confirm(`RESET EXTRUSION STOCK TO ZERO?\n\n${positive.length} profile / length lines\n${total.toLocaleString()} extrusions will be adjusted to zero.\n\nExisting receipts, WIP entries, stock movements and monthly opening records will NOT be deleted. A SET adjustment will be recorded for each affected line.`))return;isAppBusy=true;try{const date=aisLocalDate(),payload=positive.map(g=>({movement_date:date,profile:g.profile,extrusion_length:g.exLength,movement_type:'SET',qty_change:-Math.round(Number(g.stock)),trolley_no:'',note:'ADMIN RESET TO ZERO — WIP Stock Reset'}));const {error}=await supabaseClient.from('extrusion_stock_movements').insert(payload);if(error)throw error;const ok=await loadExtrusionStockMovements();if(!ok)throw new Error('Reset adjustments saved but ledger refresh failed. Refresh before any further stock entry.');populateExtrusionFilters();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();renderCurrentPlExtrusionRequirement(false);showToast(`Extrusion stock reset to zero for ${positive.length} profile / length lines. Old records preserved.`,'success');}catch(e){showToast(`Extrusion stock reset failed: ${e?.message||e}`,'error');}finally{isAppBusy=false;}}
+
+/* V4 — PO-wise Next PL manual allocation and item-code selection */
+function nextPlRenderQuickManual(rows){
+  const pf=document.getElementById('nextPlQuickProfile'),ls=document.getElementById('nextPlQuickLength'),icSel=document.getElementById('nextPlQuickItemCode'),body=document.getElementById('nextPlQuickPoBody'),note=document.getElementById('nextPlQuickNote');
+  if(!pf||!ls||!icSel||!body)return;
+  const oldPf=pf.value,oldL=ls.value,oldIc=icSel.value;
+  const profiles=[...new Set((rows||[]).map(r=>String(r.profile||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  pf.innerHTML='<option value="">Select Profile</option>'+profiles.map(v=>`<option value="${nextPlEsc(v)}">${nextPlEsc(v)}</option>`).join('');
+  if(profiles.some(v=>nextPlSameProfile(v,oldPf)))pf.value=profiles.find(v=>nextPlSameProfile(v,oldPf));
+  const pRows=(rows||[]).filter(r=>!pf.value||nextPlSameProfile(r.profile,pf.value));
+  const lengths=[...new Set(pRows.map(r=>cleanLen(r.length)).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
+  ls.innerHTML='<option value="">Select Length</option>'+lengths.map(v=>`<option value="${nextPlEsc(v)}">${nextPlEsc(v)} mm</option>`).join('');
+  if(lengths.includes(cleanLen(oldL)))ls.value=cleanLen(oldL);
+  const lRows=pRows.filter(r=>!ls.value||cleanLen(r.length)===cleanLen(ls.value));
+  const codes=[...new Set(lRows.map(r=>String(r.itemCode||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  icSel.innerHTML='<option value="">Select Item Code</option>'+codes.map(v=>`<option value="${nextPlEsc(v)}">${nextPlEsc(v)}</option>`).join('');
+  if(codes.includes(oldIc))icSel.value=oldIc; else if(codes.length===1)icSel.value=codes[0];
+  const selected=(rows||[]).filter(r=>pf.value&&ls.value&&icSel.value&&nextPlSameProfile(r.profile,pf.value)&&cleanLen(r.length)===cleanLen(ls.value)&&String(r.itemCode||'').trim().toLowerCase()===icSel.value.toLowerCase()&&nextPlNum(r.pendingQty)>0);
+  if(!selected.length){body.innerHTML='<tr><td colspan="10" class="next-pl-summary-empty">Select Profile, Length and Item Code. Matching PO shipment balances greater than zero will appear here.</td></tr>';const f=document.getElementById('nextPlQuickPoFoot');if(f)f.innerHTML='<tr class="next-pl-total-row"><td colspan="3">TOTAL — SELECTED PROFILE / LENGTH / ITEM</td><td>0 Pcs</td><td>0.00 kg</td><td>0 Pcs</td><td>0 Pcs</td><td>0.00 kg</td><td>0 Pcs</td><td>0.00 kg</td></tr>';if(note)note.textContent='Select Profile + Length + Item Code to view the matching PO shipment balances.';return;}
+  const groups=new Map();
+  selected.forEach(r=>{const key=String(r.poNumber);const g=groups.get(key)||{po:r.poNumber,rows:[],balancePcs:0,balanceWeight:0,selectedPcs:0,selectedWeight:0};g.rows.push(r);g.balancePcs+=Math.max(0,r.pendingQty);g.balanceWeight+=Math.max(0,r.pendingQty)*Math.max(0,r.unitWeight);const q=Math.min(Math.max(0,Math.floor(nextPlNum(nextPlSelection[r.rowKey]))),Math.floor(r.pendingQty));g.selectedPcs+=q;g.selectedWeight+=q*Math.max(0,r.unitWeight);groups.set(key,g);});
+  const gs=[...groups.values()].sort((a,b)=>String(a.po).localeCompare(String(b.po),undefined,{numeric:true,sensitivity:'base'}));
+  body.innerHTML=gs.map((g,i)=>{const uid=(String(g.po)+'_'+icSel.value).replace(/[^a-zA-Z0-9_-]/g,'_');const remain=Math.max(0,g.balancePcs-g.selectedPcs),wt=Math.max(0,g.balanceWeight-g.selectedWeight),has=g.selectedPcs>0;const parts=g.rows.map(r=>({rowKey:r.rowKey,pendingQty:r.pendingQty,unitWeight:r.unitWeight}));return `<tr class="${has?'next-pl-quick-selected-row':''}"><td><span class="next-pl-po-rank">${i+1}</span></td><td><b>${nextPlEsc(g.po)}</b></td><td>${nextPlEsc(icSel.value)}</td><td><b>${g.balancePcs.toLocaleString()}</b><small class="next-pl-subline">shipment balance</small></td><td><b>${g.balanceWeight.toFixed(2)} kg</b></td><td><b>${g.selectedPcs.toLocaleString()} Pcs</b><small class="next-pl-subline">already in Next PL</small></td><td><b>${remain.toLocaleString()} Pcs</b></td><td><b>${wt.toFixed(2)} kg</b></td><td><input class="next-pl-quick-qty" id="nextPlQuickQty_${uid}" type="number" min="0" max="${g.balancePcs}" step="1" value="${has?g.selectedPcs:g.balancePcs}" oninput='nextPlQuickPreview(this,${JSON.stringify(g.po)},${JSON.stringify(parts)})'></td><td><span class="next-pl-quick-weight" data-po="${nextPlEsc(g.po)}">${g.selectedWeight.toFixed(2)} kg</span> <button type="button" class="btn btn-accent next-pl-quick-add" onclick='nextPlQuickAdd(${JSON.stringify(g.po)},${JSON.stringify(parts)},this)'><i class="fa-solid fa-${has?'rotate':'plus'}"></i> ${has?'Update':'Add'}</button></td></tr>`;}).join('');
+  const sums=gs.reduce((a,g)=>({bp:a.bp+g.balancePcs,bw:a.bw+g.balanceWeight,sp:a.sp+g.selectedPcs,sw:a.sw+g.selectedWeight}),{bp:0,bw:0,sp:0,sw:0});const f=document.getElementById('nextPlQuickPoFoot');if(f)f.innerHTML=`<tr class="next-pl-total-row"><td colspan="3">TOTAL — SELECTED PROFILE / LENGTH / ITEM</td><td>${sums.bp.toLocaleString()} Pcs</td><td>${sums.bw.toFixed(2)} kg</td><td>${sums.sp.toLocaleString()} Pcs</td><td>${Math.max(0,sums.bp-sums.sp).toLocaleString()} Pcs</td><td>${Math.max(0,sums.bw-sums.sw).toFixed(2)} kg</td><td>${sums.sp.toLocaleString()} Pcs</td><td>${sums.sw.toFixed(2)} kg</td></tr>`;
+  if(note)note.innerHTML=`<i class="fa-solid fa-circle-check"></i> <b>${nextPlEsc(pf.value)} / ${nextPlEsc(ls.value)} mm / ${nextPlEsc(icSel.value)}</b> — enter Next PL PCS separately for each PO. Weight is calculated from Master Catalog unit weight.`;
+}
+function nextPlQuickAdd(po,parts,button){
+  const input=button?.closest('tr')?.querySelector('.next-pl-quick-qty');if(!input)return showToast('PCS input field not found. Refresh and try again.','error');
+  const qty=Math.max(0,Math.floor(nextPlNum(input.value))),profile=document.getElementById('nextPlQuickProfile')?.value||'',length=cleanLen(document.getElementById('nextPlQuickLength')?.value),item=document.getElementById('nextPlQuickItemCode')?.value||'';
+  const live=nextPlGetRows().filter(r=>String(r.poNumber)===String(po)&&nextPlSameProfile(r.profile,profile)&&cleanLen(r.length)===length&&String(r.itemCode||'').trim().toLowerCase()===item.trim().toLowerCase()&&nextPlNum(r.pendingQty)>0).sort((a,b)=>String(a.rowKey).localeCompare(String(b.rowKey),undefined,{numeric:true}));
+  if(!live.length)return showToast('No matching PO shipment balance found for selected Profile / Length / Item Code.','warning');
+  const max=live.reduce((s,r)=>s+Math.max(0,Math.floor(r.pendingQty)),0);if(qty>max){input.value=String(max);return showToast(`Maximum shipment balance for PO ${po} is ${max} PCS.`,'warning');}
+  let remaining=qty,weight=0;live.forEach(r=>{const n=Math.min(remaining,Math.max(0,Math.floor(r.pendingQty)));nextPlSelection[r.rowKey]=n;nextPlManualOverride[r.rowKey]=n>0;nextPlExcluded[r.rowKey]=false;weight+=n*Math.max(0,nextPlNum(r.unitWeight));remaining-=n;});
+  nextPlSchedulePersist();renderNextPlPlanning();showToast(`PO ${po}: ${qty.toLocaleString()} PCS (${weight.toFixed(2)} kg) added to Next PL.`,'success');
+}
+function nextPlRenderManualAddedTable(allRows){
+  const card=document.getElementById('nextPlManualAddedCard'),body=document.getElementById('nextPlManualAddedBody');if(!card||!body)return;
+  const rows=(allRows||nextPlGetRows()).filter(r=>!r.excluded&&nextPlNum(nextPlSelection[r.rowKey])>0).map(r=>{const pcs=Math.min(Math.max(0,Math.floor(nextPlNum(nextPlSelection[r.rowKey]))),Math.max(0,Math.floor(nextPlNum(r.pendingQty))));return {...r,plannedPcs:pcs,plannedWeight:pcs*Math.max(0,nextPlNum(r.unitWeight))};}).filter(r=>r.plannedPcs>0).sort((a,b)=>String(a.poNumber).localeCompare(String(b.poNumber),undefined,{numeric:true})||String(a.profile).localeCompare(String(b.profile),undefined,{numeric:true})||Number(a.length)-Number(b.length)||String(a.itemCode).localeCompare(String(b.itemCode)));
+  body.innerHTML=rows.length?rows.map(r=>`<tr><td><b>${nextPlEsc(r.poNumber)}</b></td><td>${nextPlEsc(r.profile)}</td><td>${nextPlEsc(r.itemCode||'-')}</td><td>${nextPlEsc(r.length)}</td><td><b>${r.plannedPcs.toLocaleString()}</b></td><td>${nextPlNum(r.unitWeight).toFixed(4)}</td><td><b>${r.plannedWeight.toFixed(2)} kg</b></td><td><button type="button" class="btn btn-danger" style="padding:5px 10px;" onclick='nextPlRemoveManualGroup(${JSON.stringify([r.rowKey])})'><i class="fa-solid fa-trash"></i> Remove</button></td></tr>`).join(''):'<tr><td colspan="8" class="next-pl-summary-empty">No PO allocations added yet. Select a profile, length and item code, then add PCS against each PO.</td></tr>';
+  const pcs=rows.reduce((s,r)=>s+r.plannedPcs,0),wt=rows.reduce((s,r)=>s+r.plannedWeight,0),set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('nextPlManualAddedTotal',`${wt.toFixed(2)} kg`);set('nextPlManualAddedPcs',`${pcs.toLocaleString()} Pcs`);set('nextPlManualAddedWeight',`${wt.toFixed(2)} kg`);
+  const signal=document.getElementById('nextPlManualWeightSignal');if(signal){const total=nextPlCurrentPackingInfo().weight+rows.reduce((s,r)=>s+r.plannedWeight,0);signal.style.background=total>18000?'#fff1f2':'#ecfdf5';signal.style.borderColor=total>18000?'#fda4af':'#a7f3d0';signal.style.color=total>18000?'#be123c':'#047857';signal.textContent=total>18000?`OVERWEIGHT: Current PL + Next PL = ${total.toFixed(2)} kg; exceeds 18,000 kg by ${(total-18000).toFixed(2)} kg.`:`Weight OK: Current PL + Next PL = ${total.toFixed(2)} kg; remaining ${(18000-total).toFixed(2)} kg.`;}
+  if(card)card.style.display=(document.getElementById('nextPlManualMode')?.checked||rows.length)?'block':'none';
+}
