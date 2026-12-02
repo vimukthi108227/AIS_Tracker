@@ -4092,3 +4092,8 @@ body.planner-readonly #packingShipmentControls .pl-completed-history,
 body.planner-readonly #packingShipmentControls select[aria-label="Packing List month"] {
   display:none !important;
 }
+
+/* V6 extrusion stock summary emphasis */
+.ex-wip-qty{display:inline-block;padding:4px 9px;border-radius:7px;background:#e0f2fe;color:#075985;font-weight:900;min-width:34px;text-align:center}
+.ex-stock-closing-qty{background:#dcfce7!important;border:1px solid #16a34a!important;color:#14532d!important;font-weight:900!important;box-shadow:inset 0 0 0 1px rgba(22,163,74,.10)}
+.ex-stock-total-cell{background:#dcfce7!important;color:#14532d!important;font-weight:900!important}
