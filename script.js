@@ -11784,7 +11784,21 @@ function extrusionCurrentMonthStart(){const d=new Date();return `${d.getFullYear
 function extrusionStockSummary(){
  const groups=new Map(),monthStart=extrusionCurrentMonthStart();
  const add=(profile,length)=>{const p=String(profile||'').trim(),l=extrusionLen(length);if(!p||!l)return;const k=`${p}__${l}`;if(!groups.has(k))groups.set(k,{profile:p,exLength:l,required:0,poLines:[]});return groups.get(k);};
- extrusionRequiredByPo().filter(r=>!getExtrusionCompletedPOs().has(String(r.poNumber))).forEach(r=>{const g=add(r.profile,r.exLength);if(g){g.required+=r.required;g.poLines.push(r);}});
+ // Source required extrusion quantities from the Production > Balance Work table.
+ // That figure already accounts for remaining production demand after WIP / crate stock.
+ try{
+  const reqByBalanceWork=new Map();
+  (buildActiveBalanceWorkExportData()||[]).forEach(row=>{
+   const profile=String(row['Profile']||'').trim(),exLength=extrusionLen(row['Ex L (mm)']);
+   if(!profile||!exLength)return;
+   const key=`${profile}__${exLength}`;
+   reqByBalanceWork.set(key,(reqByBalanceWork.get(key)||0)+(Number(row['Req. Extrusions'])||0));
+  });
+  reqByBalanceWork.forEach((qty,key)=>{
+   const sep=key.indexOf('__'),profile=key.slice(0,sep),length=key.slice(sep+2),g=add(profile,length);
+   if(g)g.required=qty;
+  });
+ }catch(e){console.warn('Balance Work extrusion requirement unavailable.',e);}
  extrusionMasterRows().forEach(m=>add(m.profile,m.exLength));
  (extrusionMonthlyOpeningBalances||[]).forEach(r=>add(r.profile,r.extrusion_length));
  (extrusionReceipts||[]).filter(r=>String(r.receiptDate||'')>=monthStart).forEach(r=>add(r.profile,r.extrusion_length));
@@ -11815,6 +11829,7 @@ function extrusionStockSummary(){
   g.totalOut=g.movementOut+g.cutUsageDeducted;
   g.stock=Math.max(0,g.openingStock+g.receiptStock+g.movementNet-g.cutUsageDeducted);
   g.balance=g.stock-g.required;
+  g.needToBring=Math.max(0,g.required-g.stock);
   g.status=g.balance>=0?(g.stock===0&&g.required>0?'Short':g.balance>0?'Extra':'Complete'):'Short';
  });
  return [...groups.values()].sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})||a.exLength-b.exLength);
@@ -11895,7 +11910,7 @@ function populateExtrusionFilters(){const groups=extrusionStockSummary();const f
 function renderExtrusionStockTable(){
  const body=document.getElementById('exStockBody');if(!body)return;
  if(!extrusionStockMovementsLoaded||!extrusionCutUsageLoaded||!extrusionMonthlyOpeningBalancesLoaded){
-  body.innerHTML='<tr><td colspan="10" style="color:#b45309;font-weight:800;">Extrusion monthly stock setup is incomplete. Run the existing V256, V257, V261 and V265 migrations, then supabase_extrusion_monthly_stock_v269.sql in Supabase SQL Editor. Existing receipt and stock movement records are preserved.</td></tr>';
+  body.innerHTML='<tr><td colspan="11" style="color:#b45309;font-weight:800;">Extrusion monthly stock setup is incomplete. Run the existing V256, V257, V261 and V265 migrations, then supabase_extrusion_monthly_stock_v269.sql in Supabase SQL Editor. Existing receipt and stock movement records are preserved.</td></tr>';
   return;
  }
  const p=document.getElementById('exFilterProfile')?.value||'',l=document.getElementById('exFilterLength')?.value||'',q=(document.getElementById('exSearch')?.value||'').trim().toLowerCase();
@@ -11907,12 +11922,13 @@ function renderExtrusionStockTable(){
   <td>${fmt(g.required)}</td><td><b class="ex-wip-qty">${fmt(g.wipQty)}</b></td><td><b class="ex-stock-in-total">${fmt(g.totalIn)}</b></td><td><b class="ex-stock-out-total">${fmt(g.totalOut)}</b></td>
   <td><button type="button" class="ex-stock-qty-edit ex-stock-closing-qty" title="Current available extrusion stock" onclick="openExtrusionStockModal('SET','${escapeHtml(g.profile)}',${g.exLength},${g.stock})">${fmt(g.stock)} <i class="fa-solid fa-pen"></i></button></td>
   <td><b class="ex-stock-balance ${g.balance<0?'negative':g.balance>0?'positive':'zero'}">${fmt(g.balance)}</b></td>
-  <td><span class="ex-status ${g.balance<0?'short':g.balance>0?'extra':'complete'}">${g.balance<0?'Short by '+fmt(Math.abs(g.balance)):g.balance>0?'Extra '+fmt(g.balance):'Balanced'}</span></td>
+  <td><b style="display:inline-block;padding:5px 10px;border-radius:8px;background:${g.needToBring>0?'#fee2e2':'#dcfce7'};color:${g.needToBring>0?'#b91c1c':'#166534'};font-weight:900;">${fmt(g.needToBring)}</b></td>
+  <td><span class="ex-status ${g.needToBring>0?'short':g.balance>0?'extra':'complete'}">${g.needToBring>0?'Need '+fmt(g.needToBring):g.balance>0?'Extra '+fmt(g.balance):'Covered'}</span></td>
   <td><div class="ex-stock-actions"><button type="button" class="ex-stock-in" onclick="openExtrusionStockModal('IN','${escapeHtml(g.profile)}',${g.exLength},${g.stock})">+ IN</button><button type="button" class="ex-stock-out" onclick="openExtrusionStockModal('OUT','${escapeHtml(g.profile)}',${g.exLength},${g.stock})">− OUT</button></div></td>
- </tr>`).join(''):'<tr><td colspan="10">No extrusion lengths matched. Check Master Catalog Ex Length values.</td></tr>';
+ </tr>`).join(''):'<tr><td colspan="11">No extrusion lengths matched. Check Master Catalog Ex Length values.</td></tr>';
  const totalIn=rows.reduce((s,g)=>s+(g.totalIn||0),0),totalOut=rows.reduce((s,g)=>s+(g.totalOut||0),0),available=rows.reduce((s,g)=>s+(g.stock||0),0),totalWip=rows.reduce((s,g)=>s+(g.wipQty||0),0);
  const foot=document.getElementById('exStockFoot');
- if(foot)foot.innerHTML=rows.length?`<tr><th colspan="3" style="text-align:right">TOTAL</th><th>${fmt(totalWip)}</th><th>${fmt(totalIn)}</th><th>${fmt(totalOut)}</th><th class="ex-stock-total-cell">${fmt(available)}</th><th>${fmt(rows.reduce((s,g)=>s+(g.balance||0),0))}</th><th colspan="2">Filtered total</th></tr>`:'';
+ if(foot)foot.innerHTML=rows.length?`<tr><th colspan="3" style="text-align:right">TOTAL</th><th>${fmt(totalWip)}</th><th>${fmt(totalIn)}</th><th>${fmt(totalOut)}</th><th class="ex-stock-total-cell">${fmt(available)}</th><th>${fmt(rows.reduce((s,g)=>s+(g.balance||0),0))}</th><th>${fmt(rows.reduce((s,g)=>s+(g.needToBring||0),0))}</th><th colspan="2">Filtered total</th></tr>`:'';
  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=fmt(v);};
  set('exPhysicalTotalIn',totalIn);set('exPhysicalTotalOut',totalOut);set('exPhysicalAvailable',available);set('exPhysicalLines',rows.length);
 }
@@ -11925,12 +11941,12 @@ function renderExtrusionStockMovementHistory(){
 }
 window.exportExtrusionPhysicalStockExcel=function(){
  const groups=extrusionStockSummary();
- const rows=groups.map(g=>({'Profile':g.profile,'Extrusion Length (mm)':g.exLength,'PO Required':g.required,'WIP Qty':g.wipQty||0,'Monthly IN':g.totalIn,'Monthly OUT':g.totalOut,'Total Stock Balance':g.stock,'Balance vs PO':g.balance,'Status':g.balance<0?'SHORT':g.balance>0?'EXTRA':'BALANCED'}));
+ const rows=groups.map(g=>({'Profile':g.profile,'Extrusion Length (mm)':g.exLength,'Req. Extrusions':g.required,'WIP Qty':g.wipQty||0,'Monthly IN':g.totalIn,'Monthly OUT':g.totalOut,'Total Stock Balance':g.stock,'Balance vs Req.':g.balance,'Need to Bring':g.needToBring||0,'Status':g.needToBring>0?'NEED TO BRING':g.balance>0?'EXTRA':'COVERED'}));
  if(!rows.length)return showToast('No extrusion stock rows available to export.','warning');
- const total={Profile:'TOTAL', 'Extrusion Length (mm)':'', 'PO Required':groups.reduce((s,g)=>s+g.required,0),'WIP Qty':groups.reduce((s,g)=>s+(g.wipQty||0),0),'Monthly IN':groups.reduce((s,g)=>s+g.totalIn,0),'Monthly OUT':groups.reduce((s,g)=>s+g.totalOut,0),'Total Stock Balance':groups.reduce((s,g)=>s+g.stock,0),'Balance vs PO':groups.reduce((s,g)=>s+g.balance,0),'Status':'SUMMARY'};
+ const total={Profile:'TOTAL', 'Extrusion Length (mm)':'', 'Req. Extrusions':groups.reduce((s,g)=>s+g.required,0),'WIP Qty':groups.reduce((s,g)=>s+(g.wipQty||0),0),'Monthly IN':groups.reduce((s,g)=>s+g.totalIn,0),'Monthly OUT':groups.reduce((s,g)=>s+g.totalOut,0),'Total Stock Balance':groups.reduce((s,g)=>s+g.stock,0),'Balance vs Req.':groups.reduce((s,g)=>s+g.balance,0),'Need to Bring':groups.reduce((s,g)=>s+(g.needToBring||0),0),'Status':'SUMMARY'};
  if(window.XLSX&&XLSX.utils){
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet([...rows,total]);
-  ws['!cols']=[{wch:16},{wch:22},{wch:16},{wch:12},{wch:14},{wch:14},{wch:20},{wch:16},{wch:14}];
+  ws['!cols']=[{wch:16},{wch:22},{wch:18},{wch:12},{wch:14},{wch:14},{wch:20},{wch:16},{wch:16},{wch:18}];
   XLSX.utils.book_append_sheet(wb,ws,'Physical Stock');
   const movements=(extrusionStockMovements||[]).map(m=>({'Date':m.movement_date||'','Profile':m.profile,'Extrusion Length (mm)':m.extrusion_length,'Trolley No.':m.trolley_no||'','Movement':m.movement_type,'Quantity':Math.abs(Number(m.qty_change)||0),'Signed Change':m.qty_change,'Reference / Note':m.note||''}));
   if(movements.length){const ms=XLSX.utils.json_to_sheet(movements);XLSX.utils.book_append_sheet(wb,ms,'Trolley Movements');}
