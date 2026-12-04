@@ -4097,3 +4097,15 @@ body.planner-readonly #packingShipmentControls select[aria-label="Packing List m
 .ex-wip-qty{display:inline-block;padding:4px 9px;border-radius:7px;background:#e0f2fe;color:#075985;font-weight:900;min-width:34px;text-align:center}
 .ex-stock-closing-qty{background:#dcfce7!important;border:1px solid #16a34a!important;color:#14532d!important;font-weight:900!important;box-shadow:inset 0 0 0 1px rgba(22,163,74,.10)}
 .ex-stock-total-cell{background:#dcfce7!important;color:#14532d!important;font-weight:900!important}
+
+
+/* Outsource fabrication tracker */
+.outsource-entry-card{background:linear-gradient(135deg,#f0fdfa,#eff6ff);border:1px solid #99f6e4;border-radius:14px;padding:16px;margin-top:12px}
+.outsource-entry-card h4{margin:0 0 14px;color:#115e59}
+.outsource-help{font-size:11px;color:#64748b;margin:12px 0 0}
+.outsource-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.outsource-kpi{background:#f0fdfa;border:1px solid #ccfbf1;border-radius:12px;padding:14px}
+.outsource-kpi small{display:block;color:#64748b;font-weight:800;text-transform:uppercase;font-size:10px}
+.outsource-kpi strong{display:block;color:#0f766e;font-size:23px;margin-top:5px}
+#outsourceSummaryBody td,#outsourceOutBody td,#outsourceInBody td{white-space:nowrap}
+@media(max-width:800px){.outsource-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.outsource-entry-card .form-grid{grid-template-columns:1fr}}

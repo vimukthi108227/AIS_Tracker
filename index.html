@@ -269,6 +269,7 @@
           <button class="tab-btn" onclick="switchTab('teamProductionTab', this)" id="tabBtn-teamProduction"><i class="fa-solid fa-chart-line"></i> Team Plan vs Actual</button>
           <button class="tab-btn" onclick="switchTab('publicStockTab', this)"><i class="fa-solid fa-chart-column"></i> Current Stock Levels</button>
           <button class="tab-btn" onclick="switchTab('balanceWorkTab', this)"><i class="fa-solid fa-scale-balanced"></i> Balance Work</button>
+          <button class="tab-btn" onclick="switchTab('outsourceTab', this)" id="tabBtn-outsource"><i class="fa-solid fa-industry"></i> Outsource</button>
         </div>
         <div class="smart-submenu" data-menu="orders">
           <button class="tab-btn admin-restricted-area" onclick="switchTab('poManagementTab', this)" id="tabBtn-po"><i class="fa-solid fa-file-invoice"></i> Production Orders (PO)</button>
@@ -651,6 +652,59 @@
     <div id="balanceWorkTab" class="tab-content"><div class="card"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;"><h3 style="margin:0;"><i class="fa-solid fa-scale-balanced"></i> Balance Work & Pending Production Analysis</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-accent" onclick="exportBalanceWorkExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button><button class="btn" style="background:#dc2626;color:#fff;" onclick="exportBalanceWorkPdf()"><i class="fa-solid fa-file-pdf"></i> PDF</button></div></div><div class="balance-filterbar"><div><label><i class="fa-solid fa-filter"></i> PL Balance Filter</label><select id="balancePlFilter" onchange="renderBalanceWorkTable()"><option value="all">All Active PL Lines</option><option value="pending">Pending PL Balance Only</option><option value="available">Available Balance Only</option><option value="all_po">All Production Orders</option><option value="pending_po">Pending Production Order Balance</option><option value="available_po">Available Production Order Balance</option></select></div><div class="balance-filter-info" id="balancePlFilterInfo">Active PL balance is calculated from the latest active Packing List.</div></div><div class="table-container balance-work-container"><table id="balanceWorkTable" class="balance-work-table"><thead><tr><th>Profile</th><th>Item Code</th><th>Cut Length</th><th>Ex Length</th><th>Pcs / Ex</th><th>WIP + Box</th><th>Crate</th><th>Unshipped PO</th><th style="background: linear-gradient(180deg, #9f1239 0%, #e11d48 100%); color: #fff;">PO Pending</th><th style="background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%); color: #fff;">PL Balance</th><th style="background: var(--primary-dark); color: #fff;">Req. Extrusions</th><th style="background: #0369a1; color: #fff;">Unboxed</th><th style="background: #b45309; color: #fff;">Req. Boxes</th><th style="background: #047857; color: #fff;">Cardboard</th></tr></thead><tbody id="balanceWorkTableBody"></tbody></table></div></div></div>
     
     <!-- NEXT PL PLANNING TAB -->
+
+    <!-- OUTSOURCE FABRICATION TRACKER -->
+    <div id="outsourceTab" class="tab-content">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <div><h3 style="margin:0;color:var(--primary-color)"><i class="fa-solid fa-industry"></i> Outsource Fabrication Tracker</h3>
+          <small style="color:var(--text-muted)">Track profiles sent to external fabrication locations and received back into the plant.</small></div>
+          <button class="btn" type="button" onclick="loadOutsourceRecords()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="outsource-entry-card admin-restricted-area" id="outsourceEntryArea">
+          <h4><i class="fa-solid fa-right-left"></i> Record Outsource IN / OUT</h4>
+          <div class="form-grid">
+            <div class="form-group"><label for="outsourceDate">Date</label><input type="date" id="outsourceDate"></div>
+            <div class="form-group"><label for="outsourceDirection">Transaction</label><select id="outsourceDirection" onchange="onOutsourceDirectionChange()"><option value="OUT">OUT – Send for fabrication</option><option value="IN">IN – Receive fabricated profiles</option></select></div>
+            <div class="form-group"><label for="outsourceGatePass">Gate Pass No.</label><input id="outsourceGatePass" type="text" maxlength="80" placeholder="Enter gate pass number"></div>
+            <div class="form-group"><label for="outsourceLocation">Outsource Location</label><input id="outsourceLocation" type="text" maxlength="160" placeholder="Enter fabrication workshop / location"></div>
+            <div class="form-group"><label for="outsourceProfile">Profile</label><select id="outsourceProfile" onchange="populateOutsourceItems()"><option value="">Select profile</option></select></div>
+            <div class="form-group"><label for="outsourceItemCode">Item Code</label><select id="outsourceItemCode" onchange="populateOutsourceLength()"><option value="">Select item code</option></select></div>
+            <div class="form-group"><label for="outsourceLength">Length (mm)</label><select id="outsourceLength"><option value="">Select item code first</option></select></div>
+            <div class="form-group"><label for="outsourceQty">Quantity (PCS)</label><input id="outsourceQty" type="number" min="1" step="1" placeholder="Enter PCS"></div>
+            <div class="form-group"><label for="outsourceNote">Note (Optional)</label><input id="outsourceNote" type="text" maxlength="250" placeholder="Optional note"></div>
+          </div>
+          <button class="btn btn-accent" type="button" onclick="saveOutsourceRecord()"><i class="fa-solid fa-floppy-disk"></i> Save Outsource Record</button>
+          <button class="btn" type="button" onclick="clearOutsourceForm()">Clear</button>
+          <p class="outsource-help">OUT records represent quantities sent to an external workshop. IN records represent quantities received back. This tracker records movement history separately and does not modify normal production-stage stock.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="outsource-summary-grid">
+          <div class="outsource-kpi"><small>Total Sent OUT</small><strong id="outsourceTotalOut">0 PCS</strong></div>
+          <div class="outsource-kpi"><small>Total Received IN</small><strong id="outsourceTotalIn">0 PCS</strong></div>
+          <div class="outsource-kpi"><small>Net at Outsource</small><strong id="outsourceNetOutside">0 PCS</strong></div>
+          <div class="outsource-kpi"><small>Transaction Records</small><strong id="outsourceRecordCount">0</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><i class="fa-solid fa-table"></i> Profile / Item Code / Length Summary</h3>
+        <div class="table-container"><table><thead><tr><th>Profile</th><th>Item Code</th><th>Length (mm)</th><th>Total OUT (PCS)</th><th>Total IN (PCS)</th><th>Balance at Outsource (PCS)</th></tr></thead><tbody id="outsourceSummaryBody"><tr><td colspan="6">No outsource records.</td></tr></tbody><tfoot id="outsourceSummaryFoot"></tfoot></table></div>
+      </div>
+
+      <div class="card">
+        <h3><i class="fa-solid fa-arrow-up-from-bracket"></i> OUT Transactions – Sent for Fabrication</h3>
+        <div class="table-container"><table><thead><tr><th>Date</th><th>Gate Pass No.</th><th>Location</th><th>Profile</th><th>Item Code</th><th>Length (mm)</th><th>Qty (PCS)</th><th>Note</th></tr></thead><tbody id="outsourceOutBody"><tr><td colspan="8">No OUT records.</td></tr></tbody><tfoot id="outsourceOutFoot"></tfoot></table></div>
+      </div>
+
+      <div class="card">
+        <h3><i class="fa-solid fa-arrow-down-to-bracket"></i> IN Transactions – Received from Fabrication</h3>
+        <div class="table-container"><table><thead><tr><th>Date</th><th>Gate Pass No.</th><th>Location</th><th>Profile</th><th>Item Code</th><th>Length (mm)</th><th>Qty (PCS)</th><th>Note</th></tr></thead><tbody id="outsourceInBody"><tr><td colspan="8">No IN records.</td></tr></tbody><tfoot id="outsourceInFoot"></tfoot></table></div>
+      </div>
+    </div>
+
     <!-- PO Tab -->
     <div id="poManagementTab" class="tab-content"><div class="card"><h3><i class="fa-solid fa-chart-pie"></i> Individual PO Fulfillment Status</h3><div id="poChartsContainerTab" class="po-charts-grid" style="justify-content: flex-start; max-height: auto; overflow: visible;"></div></div><div class="card admin-restricted-area" id="poExcelUploadCard">
 <h3><i class="fa-solid fa-file-excel"></i> Bulk Upload Production Orders</h3>
