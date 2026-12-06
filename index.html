@@ -126,6 +126,7 @@
 @media(max-width:760px){#wipTab .ex-receipt-grid{grid-template-columns:1fr 1fr!important}#wipTab .ex-receipt-grid label.wide,#wipTab .ex-form-actions{grid-column:1/-1}}
 @media(max-width:480px){#wipTab .ex-receipt-grid{grid-template-columns:1fr!important}}
 </style>
+  <link rel="stylesheet" href="theme-glassmorphism.css?v=4.1.0">
 </head>
 <body>
 
@@ -226,7 +227,7 @@
           <span id="planNotificationBadge" class="status-badge-pending" style="display:none; padding: 2px 6px; border-radius: 50%; font-size: 11px; margin-left: 6px; color: white; background: #e11d48; border: 1px solid #fff;">0</span>
         </button>
         <button id="dbStatusBadge" class="btn" style="background:#e2e8f0;color:#475569;padding:8px 12px;font-size:11px;border:1px solid #cbd5e1;" onclick="testSupabaseConnection(true)" title="Click to test Supabase database connection">● DB CHECK</button>
-        <button class="btn" style="background: #334155; padding: 10px 14px;" onclick="toggleTheme()" title="Toggle Theme"><i class="fa-solid fa-circle-half-stroke"></i></button>
+        <button id="themeModeToggle" class="btn" type="button" onclick="toggleTheme()" title="Switch light / dark appearance" aria-label="Switch light or dark mode"><i class="fa-solid fa-moon"></i></button>
         <button id="logoutBtn" class="btn btn-danger btn-animated" onclick="logoutUser()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
         <button id="systemAuditBtn" class="btn admin-restricted-area" style="padding: 10px; background:#0f766e; border:1px solid #5eead4;" onclick="runProductionAudit()" title="Run system health audit"><i class="fa-solid fa-shield-halved"></i> System Audit</button>
         <button id="resetAllBtn" class="btn btn-danger admin-restricted-area" style="padding: 10px;" onclick="resetAllDataToZero()"><i class="fa-solid fa-rotate-left"></i> Reset Stock</button>
@@ -1258,19 +1259,20 @@
           </div>
           <div class="ex-selected-po-banner"><i class="fa-solid fa-circle-info"></i><span>This entry is for physical plant stock arrivals that are not being received against an individual PO. PO-wise receipts remain in the existing PO-wise Extrusion IN tab.</span></div>
           <form id="exPlantInForm" class="ex-receipt-grid" onsubmit="event.preventDefault();savePlantExtrusionIn()">
+            <input type="hidden" id="exPlantInEditId" value="">
             <label>Date<input type="date" id="exPlantInDate" required></label>
             <label>Trolley No. (type)<input type="text" id="exPlantInTrolley" maxlength="120" placeholder="e.g. Trolley 05" required></label>
             <label>Profile<select id="exPlantInProfile" onchange="updatePlantExtrusionLengthOptions()" required><option value="">Select profile</option></select></label>
             <label>Extrusion Length (mm)<select id="exPlantInLength" required><option value="">Select extrusion length</option></select></label>
             <label>IN Quantity (extrusions)<input type="number" id="exPlantInQty" min="1" step="1" inputmode="numeric" placeholder="Enter quantity" required></label>
             <label>Note (optional)<input type="text" id="exPlantInNote" maxlength="250" placeholder="Supplier / batch / other details"></label>
-            <div class="ex-form-actions"><button type="submit" class="btn btn-accent" id="exPlantInSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Save Plant IN</button><button type="button" class="btn" onclick="resetPlantExtrusionInForm()">Clear</button></div>
+            <div class="ex-form-actions"><button type="submit" class="btn btn-accent" id="exPlantInSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Save Plant IN</button><button type="button" class="btn" onclick="resetPlantExtrusionInForm()">Clear / Cancel Edit</button></div>
           </form>
         </div>
         <div class="card">
           <div class="ex-section-title"><div><h3><i class="fa-solid fa-list"></i> Plant Extrusion IN Records</h3><p>All trolley-wise physical stock IN movements are listed below. The stock quantity is calculated from these movements together with existing PO-linked receipts and other stock movements.</p></div><div class="ex-actions"><span class="ex-po-count" id="exPlantInCount">0 records</span></div></div>
           <div class="ex-filters"><label>Profile<select id="exPlantInFilterProfile" onchange="renderPlantExtrusionInHistory()"><option value="">All Profiles</option></select></label><label>Search Trolley / Length<input id="exPlantInSearch" placeholder="Search trolley or extrusion length" oninput="renderPlantExtrusionInHistory()"></label></div>
-          <div class="table-container"><table class="ex-table"><thead><tr><th>Date</th><th>Trolley No.</th><th>Profile</th><th>Extrusion Length (mm)</th><th>IN Quantity</th><th>Note</th></tr></thead><tbody id="exPlantInBody"><tr><td colspan="6">Loading plant extrusion IN records…</td></tr></tbody><tfoot id="exPlantInFoot"></tfoot></table></div>
+          <div class="table-container"><table class="ex-table"><thead><tr><th>Date</th><th>Trolley No.</th><th>Profile</th><th>Extrusion Length (mm)</th><th>IN Quantity</th><th>Note</th><th>Actions</th></tr></thead><tbody id="exPlantInBody"><tr><td colspan="7">Loading plant extrusion IN records…</td></tr></tbody><tfoot id="exPlantInFoot"></tfoot></table></div>
         </div>
       </section>
       <section id="exCurrentPlSubTab" class="extrusion-sub-content" style="display:none">

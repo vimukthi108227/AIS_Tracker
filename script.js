@@ -192,7 +192,27 @@ function formatBalanceLength(val) {
 
 function showToast(message, type = 'success') { const container = document.getElementById('toastContainer'); if (!container) { console[type === 'error' ? 'error' : 'log'](message); return; } const toast = document.createElement('div'); toast.className = `custom-toast toast-${type}`; toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-xmark' : 'fa-triangle-exclamation')}"></i> <span>${message}</span>`; container.appendChild(toast); setTimeout(() => { toast.style.animation = 'slideOutRight 0.3s forwards'; setTimeout(() => toast.remove(), 300); }, 3500); }
 let confirmCallback = null; function showConfirm(message, callback) { document.getElementById('confirmMessage').innerHTML = message; document.getElementById('confirmModal').style.display = 'flex'; confirmCallback = callback; } function closeConfirmModal() { document.getElementById('confirmModal').style.display = 'none'; confirmCallback = null; } function executeConfirm() { if(confirmCallback) confirmCallback(); closeConfirmModal(); }
-function toggleTheme() { isDarkMode = !isDarkMode; if(isDarkMode) { document.body.classList.add('dark-mode'); showToast("Dark Mode", "success"); } else { document.body.classList.remove('dark-mode'); showToast("Light Mode", "success"); } renderDashboard(); }
+function applyThemeMode(dark, notify = false) {
+  isDarkMode = !!dark;
+  document.body.classList.toggle('dark-mode', isDarkMode);
+  try { localStorage.setItem('ais_tracker_theme_mode', isDarkMode ? 'dark' : 'light'); } catch (e) {}
+  const btn = document.getElementById('themeModeToggle');
+  if (btn) {
+    btn.innerHTML = isDarkMode ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+    btn.title = isDarkMode ? 'Switch to light mode' : 'Switch to dark mode';
+    btn.setAttribute('aria-label', btn.title);
+  }
+  if (notify && typeof showToast === 'function') showToast(isDarkMode ? 'Dark Mode' : 'Light Mode', 'success');
+  if (typeof renderDashboard === 'function') renderDashboard();
+}
+function toggleTheme() { applyThemeMode(!isDarkMode, true); }
+function restoreThemeMode() {
+  let saved = 'light';
+  try { saved = localStorage.getItem('ais_tracker_theme_mode') || 'light'; } catch (e) {}
+  applyThemeMode(saved === 'dark', false);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreThemeMode, { once: true });
+else restoreThemeMode();
 function toggleOverdueDetails(button) {
     if (!button) return;
     const details = button.closest('.po-overdue-item')?.querySelector('.overdue-balance-details');
@@ -12140,12 +12160,17 @@ function updatePlantExtrusionLengthOptions(){
 function resetPlantExtrusionInForm(){
  const f=document.getElementById('exPlantInForm');if(f)f.reset();
  const d=document.getElementById('exPlantInDate');if(d)d.value=new Date().toISOString().slice(0,10);
- const b=document.getElementById('exPlantInSaveBtn');if(b)b.disabled=false;
+ const edit=document.getElementById('exPlantInEditId');if(edit)edit.value='';
+ if(f)f.classList.remove('plant-in-edit-mode');
+ const btn=document.getElementById('exPlantInSaveBtn');if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save Plant IN';}
  populatePlantExtrusionProfiles();
+ const profile=document.getElementById('exPlantInProfile');if(profile)profile.value='';
+ updatePlantExtrusionLengthOptions();
 }
 async function savePlantExtrusionIn(){
  if(isAppBusy)return;
- if(currentUserRole!=='Admin')return showToast('Admin access is required to record physical extrusion stock IN.','warning');
+ if(currentUserRole!=='Admin')return showToast('Admin access is required to record or edit physical extrusion stock IN.','warning');
+ const editId=document.getElementById('exPlantInEditId')?.value||'';
  const date=document.getElementById('exPlantInDate')?.value||'';
  const trolleyNo=document.getElementById('exPlantInTrolley')?.value.trim()||'';
  const profile=document.getElementById('exPlantInProfile')?.value||'';
@@ -12155,49 +12180,79 @@ async function savePlantExtrusionIn(){
  if(!date||!trolleyNo||!profile||!length||!Number.isSafeInteger(qty)||qty<1)return showToast('Enter a valid date, trolley number, profile, extrusion length and whole-number IN quantity.','warning');
  const validMaster=extrusionMasterRows().some(m=>String(m.profile||'').trim()===profile&&extrusionLen(m.exLength)===length);
  if(!validMaster)return showToast('The selected profile and extrusion length are not available in Master Catalog. Refresh Master Catalog and try again.','warning');
- if(!extrusionStockMovementsLoaded)return showToast('Extrusion stock ledger is not loaded. Run the existing stock ledger and trolley migrations before recording IN.','error');
+ if(!extrusionStockMovementsLoaded)return showToast('Extrusion stock ledger is not loaded. Refresh the stock ledger before saving.','error');
+ const oldRecord=editId?extrusionStockMovements.find(m=>String(m.id)===String(editId)):null;
+ if(editId&&(!oldRecord||String(oldRecord.movement_type||'').toUpperCase()!=='IN'||!String(oldRecord.note||'').startsWith('Plant IN Entry')))return showToast('The selected Plant IN record could not be found. Refresh the records and try again.','error');
+ const payload={movement_date:date,profile,extrusion_length:length,movement_type:'IN',qty_change:qty,trolley_no:trolleyNo,note:note?`Plant IN Entry — ${note}`:'Plant IN Entry'};
  const btn=document.getElementById('exPlantInSaveBtn');
- let inserted=false;
  isAppBusy=true;if(btn){btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving…';}
  try{
-  const payload={movement_date:date,profile,extrusion_length:length,movement_type:'IN',qty_change:qty,trolley_no:trolleyNo,note:note?`Plant IN Entry — ${note}`:'Plant IN Entry'};
-  const {error}=await supabaseClient.from('extrusion_stock_movements').insert([payload]);
-  if(error)throw error;
-  inserted=true;
+  const result=editId
+   ? await supabaseClient.from('extrusion_stock_movements').update(payload).eq('id',editId).select('id').single()
+   : await supabaseClient.from('extrusion_stock_movements').insert([payload]).select('id').single();
+  if(result.error)throw result.error;
   const loaded=await loadExtrusionStockMovements();
-  if(!loaded){
-    resetPlantExtrusionInForm();
-    showToast('Plant IN record was saved in Supabase, but the stock ledger could not reload. Refresh the tab before entering another record; do not submit this entry again.','warning');
-    return;
-  }
-  populateExtrusionFilters();
-  populatePlantExtrusionProfiles();
-  renderExtrusionStockTable();
-  renderExtrusionStockMovementHistory();
-  renderExtrusionPoTable();
-  try{renderCurrentPlExtrusionRequirement(false);}catch(renderError){console.warn('Current PL refresh after plant IN failed',renderError);}
-  renderPlantExtrusionInHistory();
-  resetPlantExtrusionInForm();
-  showToast(`${qty.toLocaleString()} extrusions added to physical stock from ${trolleyNo}. Stock Summary updated.`,'success');
+  if(!loaded)throw new Error('Saved, but stock ledger refresh failed. Refresh before continuing.');
+  populateExtrusionFilters();populatePlantExtrusionProfiles();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();
+  try{renderCurrentPlExtrusionRequirement(false);}catch(renderError){console.warn('Current PL refresh after Plant IN save failed',renderError);}
+  renderPlantExtrusionInHistory();resetPlantExtrusionInForm();
+  showToast(editId?'Plant IN record updated. Stock balance recalculated from the corrected movement.':`${qty.toLocaleString()} extrusions added to physical stock from ${trolleyNo}.`,'success');
  }catch(e){
   console.error('Plant extrusion IN save failed',e);
-  if(inserted)resetPlantExtrusionInForm();
-  showToast(inserted?`Plant IN was saved, but the page could not finish refreshing. Refresh the stock ledger before entering another record. Details: ${e?.message||e}`:`Plant extrusion IN failed: ${e?.message||e}`,'error');
+  showToast(`Plant extrusion IN ${editId?'update':'save'} failed: ${e?.message||e}. Check the update permission migration and refresh the ledger.`,'error');
  }finally{
   isAppBusy=false;
-  if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save Plant IN';}
+  if(btn){btn.disabled=false;btn.innerHTML=document.getElementById('exPlantInEditId')?.value?'<i class="fa-solid fa-floppy-disk"></i> Update Plant IN':'<i class="fa-solid fa-floppy-disk"></i> Save Plant IN';}
  }
 }
+window.editPlantExtrusionIn=function(id){
+ if(currentUserRole!=='Admin')return showToast('Only Admin can edit Plant IN records.','warning');
+ const r=(extrusionStockMovements||[]).find(m=>String(m.id)===String(id));
+ if(!r||String(r.movement_type||'').toUpperCase()!=='IN'||!String(r.note||'').startsWith('Plant IN Entry'))return showToast('Plant IN record not found. Refresh and try again.','error');
+ document.getElementById('exPlantInEditId').value=String(r.id);
+ document.getElementById('exPlantInDate').value=String(r.movement_date||'').slice(0,10);
+ document.getElementById('exPlantInTrolley').value=r.trolley_no||'';
+ populatePlantExtrusionProfiles();
+ const profile=document.getElementById('exPlantInProfile');if(profile)profile.value=String(r.profile||'');
+ updatePlantExtrusionLengthOptions();
+ const length=document.getElementById('exPlantInLength');if(length)length.value=String(extrusionLen(r.extrusion_length));
+ document.getElementById('exPlantInQty').value=Math.abs(Number(r.qty_change)||0);
+ document.getElementById('exPlantInNote').value=String(r.note||'').replace(/^Plant IN Entry\s*[—-]?\s*/,'');
+ const form=document.getElementById('exPlantInForm');if(form)form.classList.add('plant-in-edit-mode');
+ const btn=document.getElementById('exPlantInSaveBtn');if(btn)btn.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Update Plant IN';
+ form?.scrollIntoView({behavior:'smooth',block:'center'});
+ showToast('Plant IN record loaded. Correct the details and click Update Plant IN.','success');
+};
+window.deletePlantExtrusionIn=async function(id){
+ if(currentUserRole!=='Admin')return showToast('Only Admin can delete Plant IN records.','warning');
+ const r=(extrusionStockMovements||[]).find(m=>String(m.id)===String(id));
+ if(!r||String(r.movement_type||'').toUpperCase()!=='IN'||!String(r.note||'').startsWith('Plant IN Entry'))return showToast('Plant IN record not found. Refresh and try again.','error');
+ const qty=Math.abs(Number(r.qty_change)||0);
+ if(!confirm(`Delete Plant IN record?\nDate: ${r.movement_date}\nTrolley: ${r.trolley_no||'-'}\nProfile: ${r.profile}\nLength: ${extrusionLen(r.extrusion_length)} mm\nQuantity: ${qty} extrusions\n\nThis IN movement will be removed and the matching stock balance will decrease by ${qty}.`))return;
+ if(isAppBusy)return;
+ isAppBusy=true;
+ try{
+  const {error}=await supabaseClient.from('extrusion_stock_movements').delete().eq('id',id);
+  if(error)throw error;
+  const loaded=await loadExtrusionStockMovements();if(!loaded)throw new Error('Deleted, but ledger refresh failed. Refresh the stock ledger.');
+  populateExtrusionFilters();populatePlantExtrusionProfiles();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();
+  try{renderCurrentPlExtrusionRequirement(false);}catch(renderError){console.warn('Current PL refresh after Plant IN delete failed',renderError);}
+  renderPlantExtrusionInHistory();
+  if(String(document.getElementById('exPlantInEditId')?.value)===String(id))resetPlantExtrusionInForm();
+  showToast(`Plant IN record deleted. ${qty.toLocaleString()} extrusions removed from physical stock balance.`,'success');
+ }catch(e){console.error('Plant IN delete failed',e);showToast(`Could not delete Plant IN record: ${e?.message||e}. Check the delete permission migration.`,'error');}
+ finally{isAppBusy=false;}
+};
 function renderPlantExtrusionInHistory(){
  const body=document.getElementById('exPlantInBody');if(!body)return;
- if(!extrusionStockMovementsLoaded){body.innerHTML='<tr><td colspan="6" style="color:#b45309;font-weight:800;">Stock ledger unavailable. Run the existing extrusion stock ledger and trolley migrations, then refresh.</td></tr>';return;}
+ if(!extrusionStockMovementsLoaded){body.innerHTML='<tr><td colspan="7" style="color:#b45309;font-weight:800;">Stock ledger unavailable. Run the existing extrusion stock ledger and trolley migrations, then refresh.</td></tr>';return;}
  const p=document.getElementById('exPlantInFilterProfile')?.value||'';
  const q=(document.getElementById('exPlantInSearch')?.value||'').trim().toLowerCase();
  const rows=(extrusionStockMovements||[]).filter(m=>String(m.movement_type||'').toUpperCase()==='IN'&&String(m.note||'').startsWith('Plant IN Entry')&&(!p||String(m.profile)===p)&&(!q||`${m.trolley_no||''} ${m.profile||''} ${m.extrusion_length||''} ${m.note||''}`.toLowerCase().includes(q)));
  const count=document.getElementById('exPlantInCount');if(count)count.textContent=`${rows.length.toLocaleString()} records`;
- body.innerHTML=rows.length?rows.map(m=>`<tr><td>${escapeHtml(m.movement_date||'-')}</td><td><b>${escapeHtml(m.trolley_no||'—')}</b></td><td>${escapeHtml(m.profile||'-')}</td><td>${Number(m.extrusion_length||0).toLocaleString()} mm</td><td><b class="ex-qty-in">${Math.abs(Number(m.qty_change)||0).toLocaleString()}</b></td><td>${escapeHtml(m.note||'—')}</td></tr>`).join(''):'<tr><td colspan="6">No matching plant extrusion IN records.</td></tr>';
+ body.innerHTML=rows.length?rows.map(m=>`<tr><td>${escapeHtml(m.movement_date||'-')}</td><td><b>${escapeHtml(m.trolley_no||'—')}</b></td><td>${escapeHtml(m.profile||'-')}</td><td>${Number(m.extrusion_length||0).toLocaleString()} mm</td><td><b class="ex-qty-in">${Math.abs(Number(m.qty_change)||0).toLocaleString()}</b></td><td>${escapeHtml(m.note||'—')}</td><td>${currentUserRole==='Admin'?`<button type="button" class="ex-plant-action edit" onclick="editPlantExtrusionIn('${String(m.id)}')"><i class="fa-solid fa-pen"></i> Edit</button><button type="button" class="ex-plant-action delete" onclick="deletePlantExtrusionIn('${String(m.id)}')"><i class="fa-solid fa-trash"></i> Delete</button>`:'<span class="text-muted">Read only</span>'}</td></tr>`).join(''):'<tr><td colspan="7">No matching plant extrusion IN records.</td></tr>';
  const foot=document.getElementById('exPlantInFoot');
- if(foot){const total=rows.reduce((s,m)=>s+Math.max(0,Number(m.qty_change)||0),0);foot.innerHTML=rows.length?`<tr><th colspan="4">Total IN Quantity</th><th>${total.toLocaleString()}</th><th></th></tr>`:'';}
+ if(foot){const total=rows.reduce((s,m)=>s+Math.max(0,Number(m.qty_change)||0),0);foot.innerHTML=rows.length?`<tr><th colspan="4">Total IN Quantity</th><th>${total.toLocaleString()}</th><th></th><th></th></tr>`:'';}
 }
 async function refreshPlantExtrusionIn(){
  const ok=await loadExtrusionStockMovements();

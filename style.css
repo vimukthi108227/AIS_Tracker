@@ -4109,3 +4109,21 @@ body.planner-readonly #packingShipmentControls select[aria-label="Packing List m
 .outsource-kpi strong{display:block;color:#0f766e;font-size:23px;margin-top:5px}
 #outsourceSummaryBody td,#outsourceOutBody td,#outsourceInBody td{white-space:nowrap}
 @media(max-width:800px){.outsource-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.outsource-entry-card .form-grid{grid-template-columns:1fr}}
+
+/* Plant Extrusion IN record maintenance */
+.ex-plant-action{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(92,154,177,.28);border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;margin:2px;transition:transform .18s ease,box-shadow .18s ease}
+.ex-plant-action:hover{transform:translateY(-2px);box-shadow:0 5px 13px rgba(24,68,91,.14)}
+.ex-plant-action.edit{background:#e8f4ff;color:#155e91}
+.ex-plant-action.delete{background:#fff0f0;color:#b42332}
+body.dark-mode .ex-plant-action.edit{background:#173c58;color:#b9e2ff}
+body.dark-mode .ex-plant-action.delete{background:#542a35;color:#ffc5ce}
+#exPlantInForm.plant-in-edit-mode{border:1px solid rgba(22,163,144,.48);border-radius:14px;padding:12px;background:rgba(32,185,154,.06)}
+
+/* Plant Extrusion IN record maintenance */
+.ex-plant-action{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(92,154,177,.28);border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;margin:2px;transition:transform .18s ease,box-shadow .18s ease}
+.ex-plant-action:hover{transform:translateY(-2px);box-shadow:0 5px 13px rgba(24,68,91,.14)}
+.ex-plant-action.edit{background:#e8f4ff;color:#155e91}
+.ex-plant-action.delete{background:#fff0f0;color:#b42332}
+body.dark-mode .ex-plant-action.edit{background:#173c58;color:#b9e2ff}
+body.dark-mode .ex-plant-action.delete{background:#542a35;color:#ffc5ce}
+#exPlantInForm.plant-in-edit-mode{border:1px solid rgba(22,163,144,.48);border-radius:14px;padding:12px;background:rgba(32,185,154,.06)}
