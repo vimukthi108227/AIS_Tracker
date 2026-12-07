@@ -113,3 +113,147 @@ body.dark-mode #extrusionTab .card.extrusion-hero{
 @media(prefers-reduced-motion:reduce){
   #extrusionTab .card.extrusion-hero{animation:none!important}
 }
+
+
+/* V4.2 GLOBAL PAGE / SUBTAB CONTRAST REPAIR
+   The glass card background rule uses !important and was washing out banner gradients.
+   Explicitly restore each hero/banner surface and its foreground contrast. */
+:root{
+  --ais-hero-text:#f7fffd;
+  --ais-hero-muted:#d9f5ef;
+  --ais-hero-kicker:#a8f2d9;
+}
+.pp-hero,
+#wipTab > .card:first-child,
+#extrusionTab .card.extrusion-hero,
+.team-performance-hero,
+.card.next-pl-hero{
+  background:linear-gradient(118deg,#103b52 0%,#0b6570 52%,#078b68 100%)!important;
+  background-color:#10485b!important;
+  color:var(--ais-hero-text)!important;
+  border:1px solid rgba(125,231,207,.38)!important;
+  box-shadow:0 16px 38px rgba(8,58,76,.17)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  isolation:isolate;
+}
+.pp-hero h1,.pp-hero h2,.pp-hero h3,.pp-hero p,.pp-hero span,.pp-hero small,.pp-hero i,
+#wipTab > .card:first-child h1,#wipTab > .card:first-child h2,#wipTab > .card:first-child h3,
+#wipTab > .card:first-child p,#wipTab > .card:first-child span,#wipTab > .card:first-child small,
+#wipTab > .card:first-child i,
+#extrusionTab .card.extrusion-hero h1,#extrusionTab .card.extrusion-hero h2,
+#extrusionTab .card.extrusion-hero h3,#extrusionTab .card.extrusion-hero p,
+#extrusionTab .card.extrusion-hero span,#extrusionTab .card.extrusion-hero small,
+#extrusionTab .card.extrusion-hero i,
+.team-performance-hero h1,.team-performance-hero h2,.team-performance-hero h3,
+.team-performance-hero p,.team-performance-hero span,.team-performance-hero small,.team-performance-hero i,
+.card.next-pl-hero h1,.card.next-pl-hero h2,.card.next-pl-hero h3,
+.card.next-pl-hero p,.card.next-pl-hero span,.card.next-pl-hero small,.card.next-pl-hero i,
+.dashboard-hero h1,.dashboard-hero h2,.dashboard-hero h3,.dashboard-hero p,
+.dashboard-hero span,.dashboard-hero small,.dashboard-hero i{
+  color:var(--ais-hero-text)!important;
+  opacity:1!important;
+  text-shadow:0 1px 9px rgba(0,25,36,.18);
+}
+.pp-hero p,#wipTab > .card:first-child p,#extrusionTab .card.extrusion-hero p,
+.team-performance-hero p,.card.next-pl-hero p,.dashboard-hero p{
+  color:var(--ais-hero-muted)!important;
+}
+.pp-hero small,#wipTab > .card:first-child small,
+#extrusionTab .card.extrusion-hero .extrusion-eyebrow,
+.team-performance-hero small,.card.next-pl-hero small,
+.dashboard-hero .dashboard-hero-kicker{
+  color:var(--ais-hero-kicker)!important;
+  opacity:1!important;
+  letter-spacing:.08em;
+}
+body.dark-mode .pp-hero,
+body.dark-mode #wipTab > .card:first-child,
+body.dark-mode #extrusionTab .card.extrusion-hero,
+body.dark-mode .team-performance-hero,
+body.dark-mode .card.next-pl-hero{
+  background:linear-gradient(118deg,#071f31 0%,#0a4654 52%,#075d4e 100%)!important;
+  background-color:#092b3b!important;
+  border-color:rgba(92,218,190,.32)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.3)!important;
+}
+/* Sub-tab navigation: clear selected/unselected states in both colour modes. */
+.pp-subnav,.extrusion-subnav{
+  background:rgba(255,255,255,.68)!important;
+  border:1px solid var(--emerald-border)!important;
+  border-radius:15px!important;
+  padding:9px!important;
+  gap:9px!important;
+}
+body.dark-mode .pp-subnav,body.dark-mode .extrusion-subnav{
+  background:rgba(12,31,47,.88)!important;
+  border-color:var(--border-color)!important;
+}
+.pp-subtab,.extrusion-sub-btn{
+  color:#28465b!important;
+  background:rgba(255,255,255,.96)!important;
+  border:1px solid rgba(93,137,160,.3)!important;
+  font-weight:750!important;
+  opacity:1!important;
+}
+body.dark-mode .pp-subtab,body.dark-mode .extrusion-sub-btn{
+  color:#dcecf4!important;
+  background:rgba(25,48,66,.96)!important;
+  border-color:rgba(126,170,190,.3)!important;
+}
+.pp-subtab.active,.extrusion-sub-btn.active{
+  color:#fff!important;
+  background:linear-gradient(135deg,#123b57,#087f78)!important;
+  border-color:#087f78!important;
+  box-shadow:0 7px 18px rgba(8,104,111,.2)!important;
+}
+body.dark-mode .pp-subtab.active,body.dark-mode .extrusion-sub-btn.active{
+  color:#fff!important;
+  background:linear-gradient(135deg,#12616a,#087d69)!important;
+}
+/* Section titles and helper copy must remain readable on every sub-page. */
+.tab-content .card h3,.tab-content .card h4,
+.tab-content .card .section-title,.tab-content .card .ex-section-title{
+  color:var(--primary-dark)!important;
+}
+body.dark-mode .tab-content .card h3,body.dark-mode .tab-content .card h4,
+body.dark-mode .tab-content .card .section-title,body.dark-mode .tab-content .card .ex-section-title{
+  color:#d8f4f1!important;
+}
+.tab-content .card p,.tab-content .card .text-muted,
+.tab-content .card .help-text,.tab-content .card small{
+  color:var(--text-muted);
+}
+body.dark-mode .tab-content .card p,body.dark-mode .tab-content .card .text-muted,
+body.dark-mode .tab-content .card .help-text,body.dark-mode .tab-content .card small{
+  color:#b5c9d6;
+}
+.tab-content .card table th{color:#fff!important}
+.tab-content .card table td{color:var(--text-color)!important}
+.tab-content .card label{color:var(--text-color)!important}
+body.dark-mode .tab-content .card label{color:#d9eaf2!important}
+.tab-content .card input::placeholder,.tab-content .card textarea::placeholder{
+  color:#71869a!important;opacity:1!important;
+}
+body.dark-mode .tab-content .card input::placeholder,
+body.dark-mode .tab-content .card textarea::placeholder{
+  color:#a6bdca!important;opacity:1!important;
+}
+/* Restrained, consistent movement across navigation and content surfaces. */
+.pp-hero,.extrusion-hero,.team-performance-hero,.card.next-pl-hero,
+#wipTab > .card:first-child{
+  animation:aisPageHeroReveal .48s cubic-bezier(.2,.72,.25,1) both;
+}
+.pp-subtab:hover,.extrusion-sub-btn:hover{
+  transform:translateY(-2px);
+  box-shadow:0 7px 17px rgba(12,83,101,.14);
+}
+@keyframes aisPageHeroReveal{
+  from{opacity:.72;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .pp-hero,.extrusion-hero,.team-performance-hero,.card.next-pl-hero,
+  #wipTab > .card:first-child{animation:none!important}
+  .pp-subtab,.extrusion-sub-btn{transition:none!important}
+}

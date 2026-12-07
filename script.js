@@ -8034,6 +8034,58 @@ function renderHistoryData() {
 }
 function deleteHistoryLog(id) { if(currentUserRole !== 'Admin') return; showConfirm("Delete log?", async () => { try { const usage=(extrusionCutUsage||[]).find(u=>String(u.source_history_id)===String(id)); if(usage){const {error:ue}=await supabaseClient.from('extrusion_cut_usage').delete().eq('source_history_id',id);if(ue)throw ue;extrusionCutUsage=extrusionCutUsage.filter(u=>String(u.source_history_id)!==String(id));} const {error}=await supabaseClient.from('history_logs').delete().eq('id', id);if(error)throw error;historyLogs=historyLogs.filter(h=>String(h.id)!==String(id));renderHistoryData();renderExtrusionStockTable();renderExtrusionCutUsageHistory();showToast("Deleted; linked extrusion stock deduction was reversed.","success"); } catch(e){showToast(`Could not delete production history: ${e?.message||e}`,'error');} }); }
 
+function getMasterCatalogExportRows(){
+    const rows=(Array.isArray(masterData)?masterData:[]).map(item=>({
+        'Profile Code':item.profile??'',
+        'Item Code':item.itemCode??item.item_code??'',
+        'Material Code':item.material??'',
+        'Cut Length (mm)':item.length??'',
+        'Extrusion Length (mm)':item.exLength??item.ex_length??'',
+        'Unit Weight (kg/pc)':Number(item.unitWeight??item.unit_weight)||0,
+        'PCS per Box':getMasterPcsPerBox(item),
+        'Cut Stock (PCS)':Number(item.cutQty??item.cut_qty)||0,
+        'Punch Stock (PCS)':Number(item.punchQty??item.punch_qty)||0,
+        'Wrapping Stock (PCS)':Number(item.wrapQty??item.wrap_qty)||0,
+        'Box Stock (PCS)':Number(item.boxQty??item.box_qty)||0,
+        'Crate Stock (PCS)':Number(item.crateQty??item.crate_qty)||0
+    }));
+    rows.sort((a,b)=>(parseFloat(a['Profile Code'])||0)-(parseFloat(b['Profile Code'])||0)||String(a['Item Code']).localeCompare(String(b['Item Code']))||(parseFloat(a['Cut Length (mm)'])||0)-(parseFloat(b['Cut Length (mm)'])||0));
+    return rows;
+}
+function exportMasterCatalogExcel(){
+    const rows=getMasterCatalogExportRows();
+    if(!rows.length)return showToast('No Master Catalog records to export.','warning');
+    exportTableToExcel(rows,'AIS_Master_Catalog','Master Catalog');
+}
+function exportMasterCatalogPdf(){
+    const rows=getMasterCatalogExportRows();
+    if(!rows.length)return showToast('No Master Catalog records to export.','warning');
+    exportDataToPdf(rows,'AIS_Master_Catalog','AIS Tracker — Master Inventory Catalog',`Total records: ${rows.length}`);
+}
+function printMasterCatalog(){
+    const rows=getMasterCatalogExportRows();
+    if(!rows.length)return showToast('No Master Catalog records to print.','warning');
+    const w=window.open('','_blank');
+    if(!w)return showToast('Please allow pop-ups to print the Master Catalog.','warning');
+    const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const cols=Object.keys(rows[0]);
+    const tableHead=cols.map(c=>`<th>${esc(c)}</th>`).join('');
+    const tableBody=rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}</tr>`).join('');
+    w.document.open();
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>AIS Master Catalog</title><style>
+      @page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#173447;margin:0}
+      h1{font-size:18px;margin:0 0 4px;color:#10485b}p{font-size:10px;color:#526779;margin:0 0 12px}
+      table{width:100%;border-collapse:collapse;font-size:8px}th{background:#10485b;color:#fff;text-align:left;padding:6px 5px;border:1px solid #cbd5e1}
+      td{padding:5px;border:1px solid #cbd5e1;white-space:nowrap}tr:nth-child(even){background:#f0f7f8}
+      .actions{margin:0 0 12px}.actions button{padding:7px 14px;background:#0b6f78;color:white;border:0;border-radius:5px;cursor:pointer}
+      @media print{.actions{display:none}}
+      </style></head><body><div class="actions"><button onclick="window.print()">Print</button></div>
+      <h1>AIS Tracker — Master Inventory Catalog</h1><p>Total records: ${rows.length} &nbsp; | &nbsp; Generated: ${esc(new Date().toLocaleString())}</p>
+      <table><thead><tr>${tableHead}</tr></thead><tbody>${tableBody}</tbody></table>
+      <script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+    w.document.close();
+}
+
 function renderMasterCatalog() { 
     try {
         const tbody = document.querySelector('#masterCatalogTable tbody'); if(!tbody) return; tbody.innerHTML = ''; 
