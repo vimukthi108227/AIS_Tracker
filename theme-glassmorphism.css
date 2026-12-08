@@ -257,3 +257,74 @@ body.dark-mode .tab-content .card textarea::placeholder{
   #wipTab > .card:first-child{animation:none!important}
   .pp-subtab,.extrusion-sub-btn{transition:none!important}
 }
+
+
+/* V4.3 Orders — PO-wise Material Requirement */
+.po-material-hero{background:linear-gradient(120deg,#123d57 0%,#086b72 58%,#07866a 100%)!important;color:#f4fffc!important;border:1px solid rgba(104,225,195,.35)!important;box-shadow:0 14px 34px rgba(7,65,79,.16)!important}
+.po-material-hero h3,.po-material-hero p,.po-material-hero i{color:#f4fffc!important}
+.po-material-hero-head{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.po-material-hero h3{margin:6px 0 7px!important;font-size:20px}
+.po-material-hero p{margin:0;color:#d8f4ef!important;font-size:12px;max-width:900px}
+.po-material-kicker{font-size:10px;letter-spacing:.13em;font-weight:900;color:#a8f2d9!important}
+.po-material-hero-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:17px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:24px}
+.po-material-toolbar{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.po-material-toolbar .form-group{min-width:210px;flex:1;margin:0}
+.po-material-actions{display:flex;gap:8px;flex-wrap:wrap}
+.po-material-print{background:#173c55!important;color:#fff!important;border-color:#173c55!important}
+.po-material-summary{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px;margin:17px 0}
+.po-material-metric{padding:13px 15px;border:1px solid #c8e2e0;border-radius:13px;background:linear-gradient(145deg,#f4fbfb,#eaf7f5);display:flex;flex-direction:column;gap:5px}
+.po-material-metric span{font-size:10px;font-weight:800;color:#526b79;text-transform:uppercase;letter-spacing:.04em}
+.po-material-metric strong{font-size:22px;color:#124b5b;font-variant-numeric:tabular-nums}
+.po-material-metric small{font-size:11px}
+.po-material-metric.box{border-color:#f0d6ad;background:linear-gradient(145deg,#fffaf0,#fff2dc)}
+.po-material-metric.box strong{color:#a45a0a}
+.po-material-metric.extrusion{border-color:#c9dafa;background:linear-gradient(145deg,#f3f7ff,#e8efff)}
+.po-material-metric.extrusion strong{color:#2355a4}
+.po-material-note{margin:10px 0 14px;padding:11px 13px;border-radius:10px;background:#eff8ff;border:1px solid #c8e0f7;color:#31556e;font-size:11px;line-height:1.55}
+.po-material-table{min-width:1250px;width:100%}
+.po-material-table thead th{background:linear-gradient(110deg,#164b5d,#087b78)!important;color:#fff!important;white-space:nowrap}
+.po-material-table tbody td{white-space:nowrap}
+.po-material-table tbody tr:hover{background:#effaf7!important}
+.po-material-table tfoot th{background:#dff4ed;color:#104f48;border-top:2px solid #0b8170;padding:11px 8px}
+.po-mat-pending{color:#b45309}.po-mat-box{color:#a45a0a}.po-mat-ex{color:#2457a6}
+.po-mat-missing{color:#b45309;font-size:10px;font-weight:800}
+.po-mat-empty{text-align:center!important;padding:24px!important;color:#64748b;font-weight:700}
+.po-material-footnote{margin-top:9px;color:#64748b;font-size:10px}
+body.dark-mode .po-material-hero{background:linear-gradient(120deg,#071f31,#0a4b58 58%,#075b4d)!important}
+body.dark-mode .po-material-metric{background:linear-gradient(145deg,#172f40,#193a47);border-color:#34586a}
+body.dark-mode .po-material-metric span,body.dark-mode .po-material-footnote{color:#b6ccd7}
+body.dark-mode .po-material-metric strong{color:#e1f5f3}
+body.dark-mode .po-material-metric.box strong{color:#ffd18a}
+body.dark-mode .po-material-metric.extrusion strong{color:#b8ceff}
+body.dark-mode .po-material-note{background:#172f40;border-color:#35566b;color:#c5dce7}
+body.dark-mode .po-material-table tfoot th{background:#174b48;color:#e1fff5}
+@media(max-width:850px){.po-material-summary{grid-template-columns:repeat(2,minmax(140px,1fr))}.po-material-hero h3{font-size:17px}}
+@media print{.po-material-hero-icon,.po-material-toolbar,.po-material-note{display:none!important}}
+
+
+/* V4.4 Reject zero-stock recording + Outsource weight dashboard */
+.outsource-weight-dashboard{border:1px solid #b9e2d9!important;background:linear-gradient(145deg,#f8fffd,#edf9f6)!important}
+.outsource-month-filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.outsource-month-filter label{font-size:12px;font-weight:900;color:#155e59}
+.outsource-month-filter input{min-width:180px;padding:9px 12px;border:1px solid #b9d8d3;border-radius:9px;background:#fff;color:#163b4d;font-weight:700}
+.outsource-weight-kpis{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:12px}
+.outsource-weight-kpis .outsource-kpi{min-height:90px;padding:15px 17px;border-radius:14px;border:1px solid #c9e5df;background:linear-gradient(145deg,#fff,#effbf8);box-shadow:0 5px 14px rgba(14,80,78,.06)}
+.outsource-weight-kpis .outsource-kpi small{font-size:10px;font-weight:900;letter-spacing:.045em;text-transform:uppercase;color:#52717b}
+.outsource-weight-kpis .outsource-kpi strong{display:block;margin-top:5px;font-size:22px;font-weight:900;color:#087568;font-variant-numeric:tabular-nums}
+.outsource-weight-kpis .outsource-kpi em{display:block;margin-top:4px;font-size:13px;font-style:normal;font-weight:900;color:#17475c}
+.outsource-weight-note{margin:13px 0 0;padding:10px 12px;border-radius:9px;background:#eaf4ff;border:1px solid #c9def4;color:#315873;font-size:11px;line-height:1.5}
+.outsource-kg-out{font-weight:900;color:#b45309}
+.outsource-kg-in{font-weight:900;color:#047857}
+.outsource-balance-pcs,.outsource-balance-kg{font-weight:900;color:#174c72}
+.outsource-kg-cell{font-weight:800;color:#0f766e}
+#outsourceSummaryBody tr:hover,#outsourceOutBody tr:hover,#outsourceInBody tr:hover{background:#effaf7}
+body.dark-mode .outsource-weight-dashboard{background:linear-gradient(145deg,#102d39,#143d43)!important;border-color:#315e61!important}
+body.dark-mode .outsource-month-filter label{color:#a8e8d9}
+body.dark-mode .outsource-month-filter input{background:#142f40;color:#e5f5f4;border-color:#3d6570}
+body.dark-mode .outsource-weight-kpis .outsource-kpi{background:linear-gradient(145deg,#183748,#1a4149);border-color:#345f67}
+body.dark-mode .outsource-weight-kpis .outsource-kpi small{color:#b6cdd4}
+body.dark-mode .outsource-weight-kpis .outsource-kpi strong{color:#79e0c6}
+body.dark-mode .outsource-weight-kpis .outsource-kpi em{color:#d5e8ee}
+body.dark-mode .outsource-weight-note{background:#173449;border-color:#345b72;color:#c6dce9}
+@media(max-width:900px){.outsource-weight-kpis{grid-template-columns:repeat(2,minmax(145px,1fr))}}
+@media(max-width:520px){.outsource-weight-kpis{grid-template-columns:1fr}.outsource-weight-kpis .outsource-kpi{min-height:76px}}

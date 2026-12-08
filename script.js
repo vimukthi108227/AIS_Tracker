@@ -2468,7 +2468,7 @@ function switchTab(tabId, btn) {
       if (tabId === 'wipTab') { resetWipProfileForm(); resetWipExtrusionForm(); loadWipEntries(false); } 
       if (tabId === 'historyTab') renderHistoryData(); 
       if (tabId === 'masterListTab') renderMasterCatalog(); 
-      if (tabId === 'poManagementTab') { updatePoFilters(); renderPoDetailsTable(); renderPoCharts(); } 
+      if (tabId === 'poManagementTab') { switchPoMaterialSubTab('main'); updatePoFilters(); renderPoDetailsTable(); renderPoCharts(); } 
       if (tabId === 'shipmentTab') { populateShipmentPoDropdown(); window.renderShipmentHistoryTable(); } 
       if (tabId === 'packingListTab') { selectLatestPackingList(); populatePlPoDropdown(); renderPackingListTable(); } 
       if (tabId === 'dailyPlanTab') renderDailyInstructions();      if (tabId === 'smartDailyPlanTab') renderSmartDailyPlan(); 
@@ -2506,12 +2506,12 @@ async function saveRejectEntry() {
     if(!upstreamStage) return showToast('Please select Punching or Wrapping reject stage.','warning');
 
     const currentUpstream=upstreamStage==='Cut' ? Number(matched.cutQty)||0 : Number(matched.punchQty)||0;
-    if(pcs>currentUpstream){
-      return showToast(`${stg} Reject cannot be saved. ${upstreamStage} Stage has only ${currentUpstream.toLocaleString()} Pcs available; you entered ${pcs.toLocaleString()} Pcs.`,'error');
-    }
-
-    const nextCut=upstreamStage==='Cut' ? currentUpstream-pcs : Number(matched.cutQty)||0;
-    const nextPunch=upstreamStage==='Punch' ? currentUpstream-pcs : Number(matched.punchQty)||0;
+    // Reject is a physical quality record and must still be recorded when the
+    // stage stock is already zero or lower than the rejected quantity.
+    // Deduct only what is available; never allow a negative stage balance.
+    const stockDeduction=Math.min(Math.max(0,currentUpstream),pcs);
+    const nextCut=upstreamStage==='Cut' ? Math.max(0,currentUpstream-stockDeduction) : Math.max(0,Number(matched.cutQty)||0);
+    const nextPunch=upstreamStage==='Punch' ? Math.max(0,currentUpstream-stockDeduction) : Math.max(0,Number(matched.punchQty)||0);
     const entry={reject_date:d,shift:sh,team:tm,location:loc,stage:stg,profile:p,item_code:ic,length:l,pcs,weight:wt};
     let stockChanged=false;
     try {
@@ -2539,7 +2539,9 @@ async function saveRejectEntry() {
 
     rejectLogs.unshift({...entry,id:-Date.now()});
     renderRejectTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
-    showToast(`${stg} Reject saved. ${upstreamStage} Stage reduced by ${pcs.toLocaleString()} Pcs.`,'success');
+    showToast(stockDeduction<pcs
+      ? `${stg} Reject saved (${wt.toFixed(2)} kg). ${upstreamStage} stock had ${currentUpstream.toLocaleString()} PCS; deducted ${stockDeduction.toLocaleString()} PCS and kept stock at 0.`
+      : `${stg} Reject saved (${wt.toFixed(2)} kg). ${upstreamStage} Stage reduced by ${stockDeduction.toLocaleString()} Pcs.`,'success');
     document.getElementById('rejectEntryForm').reset(); document.getElementById('rejDate').value=d; document.getElementById('rejShift').value=sh; document.getElementById('rejTeam').value=tm; document.getElementById('rejLoc').value=loc; ['rejDate','rejShift','rejTeam','rejLoc'].forEach(id=>{const el=document.getElementById(id);if(el)setAISFormState(id,el.value);});
   } catch(e){ console.error(e); showToast(e.message||'Reject save failed.','error'); } finally { isAppBusy=false; }
 }
@@ -8424,7 +8426,67 @@ function renderPoDetailsTable(){
       : `<span style="background:#dcfce7;color:#047857;padding:3px 8px;border-radius:999px;font-weight:800;font-size:11px;">Complete</span>`;
     return `<tr><td>${po.date||'-'}</td><td>${po.poNumber||'-'}</td><td>${po.profile||'-'}</td><td><b style="color:var(--primary-dark);">${itemCode||'-'}</b></td><td>${po.length||'-'} mm</td><td>${m?Number(m.unitWeight||0).toFixed(4):'-'}</td><td>${requiredQty.toLocaleString()}</td><td><b style="color:#2563eb;">${shippedQty.toLocaleString()} Pcs</b></td><td><b style="color:${remainingQty>0?'#dc2626':'#059669'};">${remainingQty.toLocaleString()} Pcs</b></td><td>${statusHtml}</td><td><button class="btn" style="padding:5px 8px;background:#0f766e;color:#fff" onclick="openPoEditModal(${idx})"><i class="fa-solid fa-pen"></i></button> <button class="btn btn-danger" style="padding:5px 8px" onclick="deletePoItem(${po.id})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
   }).join(''):'<tr><td colspan="11" style="text-align:center;padding:18px;color:var(--text-muted);font-weight:700;">No production orders match the filters.</td></tr>';
+  renderPoMaterialRequirement();
   if(document.getElementById('extrusionTab')?.classList.contains('active')) renderExtrusionModule(false);
+}
+
+
+/* PO-wise cardboard and extrusion requirement report. Read-only: no Supabase writes. */
+function openPoMaterialSubTab(btn){
+  switchTab('poManagementTab',btn||document.getElementById('tabBtn-poMaterial'));
+  setTimeout(()=>switchPoMaterialSubTab('material'),40);
+}
+function switchPoMaterialSubTab(which){
+  const main=document.getElementById('poMainSubTab'),report=document.getElementById('poMaterialSubTab');
+  if(!main||!report)return;
+  const show=which==='material';main.style.display=show?'none':'block';report.style.display=show?'block':'none';
+  document.getElementById('tabBtn-po')?.classList.toggle('active',!show);
+  document.getElementById('tabBtn-poMaterial')?.classList.toggle('active',show);
+  if(show)renderPoMaterialRequirement();
+}
+function getPoMaterialRequirementRows(){
+  return (Array.isArray(poList)?poList:[]).map(po=>{
+    const profile=String(po.profile||'').trim(),length=cleanLen(po.length);
+    const itemCode=(typeof resolveMasterItemCode==='function'?resolveMasterItemCode(profile,length,po.itemCode):po.itemCode)||String(po.itemCode||'').trim();
+    const master=(masterData||[]).find(m=>String(m.profile||'').trim()===profile&&String(m.itemCode||'').trim()===String(itemCode||'').trim()&&cleanLen(m.length)===length);
+    const ordered=Math.max(0,Number(po.orderQty)||0);
+    const shipped=(shipmentList||[]).filter(s=>String(s.poNumber||'').trim()===String(po.poNumber||'').trim()&&String(s.profile||'').trim()===profile&&cleanLen(s.length)===length).reduce((sum,s)=>sum+(Number(s.shippedQty)||0),0);
+    const pending=Math.max(0,ordered-shipped),pcsPerBox=master?Math.max(1,Number(getMasterPcsPerBox(master))||1):0;
+    const boxes=pcsPerBox?Math.ceil(pending/pcsPerBox):null,exLength=Number(master?.exLength)||0,cutLength=Number(length)||0;
+    const pcsPerEx=exLength>0&&cutLength>0?Math.floor(exLength/cutLength):0,extrusions=pcsPerEx>0?Math.ceil(pending/pcsPerEx):null;
+    return {date:po.date||'',poNumber:String(po.poNumber||'').trim(),profile,itemCode:String(itemCode||'').trim(),length,ordered,shipped,pending,pcsPerBox,boxes,exLength,pcsPerEx,extrusions,masterFound:!!master};
+  }).sort((a,b)=>a.poNumber.localeCompare(b.poNumber,undefined,{numeric:true,sensitivity:'base'})||a.profile.localeCompare(b.profile,undefined,{numeric:true,sensitivity:'base'})||a.length-b.length||a.itemCode.localeCompare(b.itemCode,undefined,{numeric:true,sensitivity:'base'}));
+}
+function updatePoMaterialFilters(rows){
+  const fill=(id,label,values)=>{const el=document.getElementById(id);if(!el)return;const old=el.value,esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');el.innerHTML=`<option value="">${label}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');if(values.includes(old))el.value=old;};
+  fill('poMaterialFilterNumber','All Production Orders',[...new Set(rows.map(r=>r.poNumber).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})));
+  fill('poMaterialFilterProfile','All Profiles',[...new Set(rows.map(r=>r.profile).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})));
+}
+function renderPoMaterialRequirement(){
+  const body=document.getElementById('poMaterialRequirementBody');if(!body)return;
+  const all=getPoMaterialRequirementRows();updatePoMaterialFilters(all);
+  const po=document.getElementById('poMaterialFilterNumber')?.value||'',profile=document.getElementById('poMaterialFilterProfile')?.value||'';
+  const rows=all.filter(r=>(!po||r.poNumber===po)&&(!profile||r.profile===profile)),fmt=n=>Number(n||0).toLocaleString(undefined,{maximumFractionDigits:2});
+  const pending=rows.reduce((s,r)=>s+r.pending,0),boxes=rows.reduce((s,r)=>s+(r.boxes||0),0),extrusions=rows.reduce((s,r)=>s+(r.extrusions||0),0);
+  const summary=document.getElementById('poMaterialSummary');
+  if(summary)summary.innerHTML=`<div class="po-material-metric"><span>PO Lines</span><strong>${fmt(rows.length)}</strong></div><div class="po-material-metric"><span>Pending PO Qty</span><strong>${fmt(pending)} <small>PCS</small></strong></div><div class="po-material-metric box"><span>Required Cardboard Boxes</span><strong>${fmt(boxes)}</strong></div><div class="po-material-metric extrusion"><span>Required Extrusions</span><strong>${fmt(extrusions)}</strong></div>`;
+  body.innerHTML=rows.length?rows.map(r=>`<tr><td>${r.date||'—'}</td><td><b>${r.poNumber||'—'}</b></td><td><b>${r.profile||'—'}</b></td><td>${r.itemCode||'—'}</td><td>${fmt(r.length)}</td><td>${fmt(r.ordered)}</td><td>${fmt(r.shipped)}</td><td><b class="po-mat-pending">${fmt(r.pending)}</b></td><td>${r.pcsPerBox?fmt(r.pcsPerBox):'<span class="po-mat-missing">Missing</span>'}</td><td><b class="po-mat-box">${r.boxes===null?'<span class="po-mat-missing">—</span>':fmt(r.boxes)}</b></td><td>${r.exLength?fmt(r.exLength):'—'}</td><td>${r.pcsPerEx?fmt(r.pcsPerEx):'<span class="po-mat-missing">—</span>'}</td><td><b class="po-mat-ex">${r.extrusions===null?'<span class="po-mat-missing">—</span>':fmt(r.extrusions)}</b></td></tr>`).join(''):'<tr><td colspan="13" class="po-mat-empty">No Production Order lines match the selected filters.</td></tr>';
+  const foot=document.getElementById('poMaterialRequirementFoot');
+  if(foot)foot.innerHTML=rows.length?`<tr><th colspan="7">TOTAL — FILTERED PO LINES</th><th>${fmt(pending)} PCS</th><th>—</th><th>${fmt(boxes)} Boxes</th><th>—</th><th>—</th><th>${fmt(extrusions)} Ex</th></tr>`:'';
+  const missingMaster=rows.filter(r=>!r.masterFound).length,missingEx=rows.filter(r=>r.pending>0&&!r.pcsPerEx).length;
+  const note=document.getElementById('poMaterialFootnote');if(note)note.textContent=`${rows.length} PO line(s). ${missingMaster} line(s) missing Master Catalog match; ${missingEx} line(s) missing valid extrusion capacity. Missing data is shown as “—”, not guessed.`;
+}
+function getPoMaterialExportRows(){
+  return getPoMaterialRequirementRows().filter(r=>(!document.getElementById('poMaterialFilterNumber')?.value||r.poNumber===document.getElementById('poMaterialFilterNumber').value)&&(!document.getElementById('poMaterialFilterProfile')?.value||r.profile===document.getElementById('poMaterialFilterProfile').value)).map(r=>({'PO Date':r.date,'PO Number':r.poNumber,'Profile':r.profile,'Item Code':r.itemCode,'Cut Length (mm)':r.length,'Ordered PCS':r.ordered,'Shipped PCS':r.shipped,'Pending PCS':r.pending,'PCS per Box':r.pcsPerBox||'Master data missing','Required Cardboard Boxes':r.boxes===null?'Master data missing':r.boxes,'Extrusion Length (mm)':r.exLength||'Not available','PCS per Extrusion':r.pcsPerEx||'Not available','Required Extrusions':r.extrusions===null?'Not available':r.extrusions}));
+}
+function exportPoMaterialRequirementExcel(){const rows=getPoMaterialExportRows();if(!rows.length)return showToast('No PO material requirement rows to export.','warning');exportTableToExcel(rows,'AIS_PO_Material_Requirement','PO Material Requirement');}
+function printPoMaterialRequirement(){
+  const rows=getPoMaterialExportRows();if(!rows.length)return showToast('No PO material requirement rows to print.','warning');
+  const cols=Object.keys(rows[0]),esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const po=document.getElementById('poMaterialFilterNumber')?.value||'All POs',profile=document.getElementById('poMaterialFilterProfile')?.value||'All Profiles',win=window.open('','_blank','width=1200,height=800');
+  if(!win)return showToast('Please allow pop-ups to print this report.','warning');
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>PO Material Requirement</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#183447}h1{font-size:20px;color:#075b61;margin:0 0 6px}p{font-size:11px;color:#526777;margin:4px 0 14px}table{width:100%;border-collapse:collapse;font-size:10px}th{background:#075b61;color:#fff}th,td{border:1px solid #b8cbd2;padding:7px;text-align:left}tr:nth-child(even){background:#f0f7f8}@media print{body{padding:0}thead{display:table-header-group}}</style></head><body><h1>AIS Tracker — PO-wise Cardboard & Extrusion Requirement</h1><p>PO: ${esc(po)} | Profile: ${esc(profile)} | Calculated from pending PO PCS after shipped quantity.</p><table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
+  win.document.close();
 }
 
 function updateShipmentHistoryProfileFilter(){
@@ -12983,7 +13045,7 @@ function nextPlRenderManualAddedTable(allRows){
 
 // ==================== OUTSOURCE FABRICATION TRACKER ====================
 let outsourceRecords = [];
-const OUTSOURCE_ALLOWED_PROFILES = new Set(['1038','1049']);
+const OUTSOURCE_ALLOWED_PROFILES = null;
 function outsourceEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function initOutsourceForm(){
   const date=document.getElementById('outsourceDate');
@@ -12992,7 +13054,7 @@ function initOutsourceForm(){
   if(!profile)return;
   const keep=profile.value;
   profile.innerHTML='<option value="">Select profile</option>';
-  [...new Set(masterData.map(m=>String(m.profile??'').trim()).filter(p=>OUTSOURCE_ALLOWED_PROFILES.has(p)))].sort((a,b)=>Number(a)-Number(b)).forEach(p=>profile.add(new Option(p,p)));
+  [...new Set(masterData.map(m=>String(m.profile??'').trim()).filter(Boolean))].sort((a,b)=>Number(a)-Number(b)).forEach(p=>profile.add(new Option(p,p)));
   if([...profile.options].some(o=>o.value===keep))profile.value=keep;
   populateOutsourceItems();
   const admin=currentUserRole==='Admin';
@@ -13041,7 +13103,7 @@ async function saveOutsourceRecord(){
   if(!date||!['IN','OUT'].includes(direction)||!gate||!location||!profile||!item||!length||!Number.isSafeInteger(qty)||qty<=0){
     showToast('Please enter date, IN/OUT, gate pass, location, profile, item code, length and a whole PCS quantity.','error');return;
   }
-  if(!OUTSOURCE_ALLOWED_PROFILES.has(profile)){showToast('Only profiles 1038 and 1049 are allowed in this outsource tracker.','error');return;}
+  if(!masterData.some(m=>String(m.profile).trim()===profile)){showToast('Selected profile is not available in Master Catalog.','error');return;}
   const masterMatch=masterData.find(m=>String(m.profile).trim()===profile&&String(m.itemCode).trim()===item&&String(m.length).trim()===String(length));
   if(!masterMatch){showToast('Selected profile / item code / length is not found in Master Catalog.','error');return;}
   const entry={txn_date:date,direction,gate_pass_no:gate,outsource_location:location,profile,item_code:item,length_mm:Number(length),qty_pcs:qty,note,created_by:currentUserRole};
@@ -13068,25 +13130,68 @@ async function loadOutsourceRecords(){
   }catch(e){
     console.error('Outsource load failed',e);
     const targets=['outsourceSummaryBody','outsourceOutBody','outsourceInBody'];
-    targets.forEach((id,i)=>{const el=document.getElementById(id);if(el)el.innerHTML=`<tr><td colspan="${i?8:6}" style="color:#b91c1c">Could not load outsource data. Run the included SQL migration and check table access.</td></tr>`;});
+    targets.forEach((id,i)=>{const el=document.getElementById(id);if(el)el.innerHTML=`<tr><td colspan="${i?9:9}" style="color:#b91c1c">Could not load outsource data. Run the included SQL migration and check table access.</td></tr>`;});
     showToast('Outsource records could not be loaded. Check SQL migration / permissions.','error');
   }
+}
+function getOutsourceMasterWeight(record){
+  const m=masterData.find(x=>String(x.profile).trim()===String(record.profile).trim()
+    &&String(x.itemCode).trim()===String(record.item_code).trim()
+    &&cleanLen(x.length)===cleanLen(record.length_mm));
+  return m?Math.max(0,Number(m.unitWeight)||0):0;
+}
+function getOutsourceRecordWeight(record){
+  return Math.max(0,Number(record.qty_pcs)||0)*getOutsourceMasterWeight(record);
 }
 function renderOutsourceTables(){
   const rows=[...outsourceRecords].sort((a,b)=>String(b.txn_date).localeCompare(String(a.txn_date))||Number(b.id)-Number(a.id));
   const out=rows.filter(r=>r.direction==='OUT'),ins=rows.filter(r=>r.direction==='IN');
-  const totalOut=out.reduce((s,r)=>s+(Number(r.qty_pcs)||0),0),totalIn=ins.reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+  const weightSum=list=>list.reduce((s,r)=>s+getOutsourceRecordWeight(r),0);
+  const qtySum=list=>list.reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+  const totalOut=qtySum(out),totalIn=qtySum(ins),totalOutKg=weightSum(out),totalInKg=weightSum(ins);
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
-  set('outsourceTotalOut',`${totalOut.toLocaleString()} PCS`);set('outsourceTotalIn',`${totalIn.toLocaleString()} PCS`);
-  set('outsourceNetOutside',`${(totalOut-totalIn).toLocaleString()} PCS`);set('outsourceRecordCount',rows.length.toLocaleString());
+  const fmt=n=>Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  const monthEl=document.getElementById('outsourceMonthFilter');
+  if(monthEl&&!monthEl.value)monthEl.value=new Date().toISOString().slice(0,7);
+  const month=monthEl?.value||'';
+  const monthRows=month?rows.filter(r=>String(r.txn_date||'').startsWith(month)):rows;
+  const monthOut=monthRows.filter(r=>r.direction==='OUT'),monthIn=monthRows.filter(r=>r.direction==='IN');
+  const netPcs=totalOut-totalIn,netKg=totalOutKg-totalInKg;
+  set('outsourceTotalOut',`${totalOut.toLocaleString()} PCS`);set('outsourceTotalOutKg',`${fmt(totalOutKg)} kg`);
+  set('outsourceTotalIn',`${totalIn.toLocaleString()} PCS`);set('outsourceTotalInKg',`${fmt(totalInKg)} kg`);
+  set('outsourceNetOutside',`${netPcs.toLocaleString()} PCS`);set('outsourceNetOutsideKg',`${fmt(netKg)} kg`);
+  set('outsourceMonthOutPcs',`${qtySum(monthOut).toLocaleString()} PCS`);set('outsourceMonthOutKg',`${fmt(weightSum(monthOut))} kg`);
+  set('outsourceMonthInPcs',`${qtySum(monthIn).toLocaleString()} PCS`);set('outsourceMonthInKg',`${fmt(weightSum(monthIn))} kg`);
+  set('outsourceRecordCount',rows.length.toLocaleString());
+
   const key=r=>`${r.profile}|||${r.item_code}|||${Number(r.length_mm)}`;
   const groups=new Map();
-  rows.forEach(r=>{const k=key(r);if(!groups.has(k))groups.set(k,{profile:r.profile,item:r.item_code,length:Number(r.length_mm),out:0,in:0});const g=groups.get(k);g[r.direction.toLowerCase()]+=Number(r.qty_pcs)||0;});
+  rows.forEach(r=>{
+    const k=key(r);
+    if(!groups.has(k))groups.set(k,{profile:r.profile,item:r.item_code,length:Number(r.length_mm),out:0,in:0,outKg:0,inKg:0,unitWeight:getOutsourceMasterWeight(r)});
+    const g=groups.get(k),dir=String(r.direction||'').toLowerCase(),pcs=Number(r.qty_pcs)||0,kg=getOutsourceRecordWeight(r);
+    if(dir==='out'){g.out+=pcs;g.outKg+=kg;}else if(dir==='in'){g.in+=pcs;g.inKg+=kg;}
+  });
   const summary=[...groups.values()].sort((a,b)=>Number(a.profile)-Number(b.profile)||a.item.localeCompare(b.item)||a.length-b.length);
   const sb=document.getElementById('outsourceSummaryBody');
-  if(sb)sb.innerHTML=summary.length?summary.map(g=>`<tr><td><b>${outsourceEsc(g.profile)}</b></td><td>${outsourceEsc(g.item)}</td><td>${g.length.toLocaleString()}</td><td style="color:#b45309;font-weight:800">${g.out.toLocaleString()}</td><td style="color:#047857;font-weight:800">${g.in.toLocaleString()}</td><td style="font-weight:900;color:${g.out-g.in>0?'#b91c1c':'#047857'}">${(g.out-g.in).toLocaleString()}</td></tr>`).join(''):'<tr><td colspan="6">No outsource records.</td></tr>';
-  const sf=document.getElementById('outsourceSummaryFoot');if(sf)sf.innerHTML=summary.length?`<tr><th colspan="3">TOTAL</th><th>${totalOut.toLocaleString()}</th><th>${totalIn.toLocaleString()}</th><th>${(totalOut-totalIn).toLocaleString()}</th></tr>`:'';
-  const renderTx=(list,id,footId)=>{const body=document.getElementById(id);if(body)body.innerHTML=list.length?list.map(r=>`<tr><td>${outsourceEsc(r.txn_date)}</td><td>${outsourceEsc(r.gate_pass_no)}</td><td>${outsourceEsc(r.outsource_location)}</td><td>${outsourceEsc(r.profile)}</td><td>${outsourceEsc(r.item_code)}</td><td>${Number(r.length_mm).toLocaleString()}</td><td style="font-weight:900">${Number(r.qty_pcs).toLocaleString()}</td><td>${outsourceEsc(r.note||'')}</td></tr>`).join(''):`<tr><td colspan="8">No ${id==='outsourceOutBody'?'OUT':'IN'} records.</td></tr>`;
-  const foot=document.getElementById(footId);if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${list.reduce((s,r)=>s+(Number(r.qty_pcs)||0),0).toLocaleString()}</th><th>PCS</th></tr>`:'';};
+  if(sb)sb.innerHTML=summary.length?summary.map(g=>`<tr>
+    <td><b>${outsourceEsc(g.profile)}</b></td><td>${outsourceEsc(g.item)}</td><td>${g.length.toLocaleString()}</td>
+    <td>${g.out.toLocaleString()}</td><td class="outsource-kg-out">${fmt(g.outKg)}</td>
+    <td>${g.in.toLocaleString()}</td><td class="outsource-kg-in">${fmt(g.inKg)}</td>
+    <td class="outsource-balance-pcs">${(g.out-g.in).toLocaleString()}</td><td class="outsource-balance-kg">${fmt(g.outKg-g.inKg)}</td>
+  </tr>`).join(''):'<tr><td colspan="9">No outsource records.</td></tr>';
+  const sf=document.getElementById('outsourceSummaryFoot');
+  if(sf)sf.innerHTML=summary.length?`<tr><th colspan="3">TOTAL</th><th>${totalOut.toLocaleString()}</th><th>${fmt(totalOutKg)}</th><th>${totalIn.toLocaleString()}</th><th>${fmt(totalInKg)}</th><th>${netPcs.toLocaleString()}</th><th>${fmt(netKg)}</th></tr>`:'';
+
+  const renderTx=(list,id,footId)=>{
+    const body=document.getElementById(id);
+    if(body)body.innerHTML=list.length?list.map(r=>`<tr>
+      <td>${outsourceEsc(r.txn_date)}</td><td>${outsourceEsc(r.gate_pass_no)}</td><td>${outsourceEsc(r.outsource_location)}</td>
+      <td>${outsourceEsc(r.profile)}</td><td>${outsourceEsc(r.item_code)}</td><td>${Number(r.length_mm).toLocaleString()}</td>
+      <td style="font-weight:900">${Number(r.qty_pcs).toLocaleString()}</td><td class="outsource-kg-cell">${fmt(getOutsourceRecordWeight(r))}</td><td>${outsourceEsc(r.note||'')}</td>
+    </tr>`).join(''):`<tr><td colspan="9">No ${id==='outsourceOutBody'?'OUT':'IN'} records.</td></tr>`;
+    const foot=document.getElementById(footId);
+    if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${qtySum(list).toLocaleString()} PCS</th><th>${fmt(weightSum(list))} KG</th><th></th></tr>`:'';
+  };
   renderTx(out,'outsourceOutBody','outsourceOutFoot');renderTx(ins,'outsourceInBody','outsourceInFoot');
 }
