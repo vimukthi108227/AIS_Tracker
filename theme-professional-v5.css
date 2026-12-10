@@ -1,0 +1,162 @@
+/* AIS TRACKER V5.0 — High-clarity Professional Industrial Theme
+   Presentation-only layer. Existing business logic, Supabase schema and records are preserved. */
+:root{
+  --v5-ink:#142c40; --v5-muted:#536b7e; --v5-navy:#103b58; --v5-teal:#087f78;
+  --v5-green:#16a477; --v5-line:#d4e1e9; --v5-paper:#ffffff; --v5-soft:#f2f7fa;
+  --v5-shadow:0 12px 30px rgba(13,43,64,.085);
+  --v5-font:Inter,"Segoe UI",Roboto,Arial,sans-serif;
+}
+html{scroll-behavior:smooth}
+body,#mainContent,button,input,select,textarea,table{
+  font-family:var(--v5-font)!important;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+body{font-size:14px!important;line-height:1.5!important;color:var(--v5-ink)!important}
+#mainContent{color:var(--v5-ink)!important}
+#mainContent h1,#mainContent h2,#mainContent h3,#mainContent h4,
+#mainContent .section-title,#mainContent .card-title{
+  color:#123b57; font-weight:800; letter-spacing:-.018em;
+}
+#mainContent p,#mainContent small,#mainContent label{line-height:1.55}
+#mainContent label{font-size:12.5px!important;font-weight:750!important;color:#38536a!important}
+#mainContent input,#mainContent select,#mainContent textarea{
+  min-height:42px!important;border:1px solid #c7d7e2!important;border-radius:10px!important;
+  background:#fff!important;color:#19364b!important;font-size:13.5px!important;font-weight:600!important;
+}
+#mainContent input::placeholder,#mainContent textarea::placeholder{color:#8293a1!important;font-weight:450}
+#mainContent input:focus,#mainContent select:focus,#mainContent textarea:focus{
+  outline:0!important;border-color:#0a9185!important;box-shadow:0 0 0 3px rgba(10,145,133,.14)!important;
+}
+#mainContent .card,#mainContent .dashboard-card,#mainContent .section-card,
+#mainContent .table-card,#mainContent .content-card,#mainContent .outsource-weight-dashboard,
+#mainContent .outsource-entry-card{
+  border:1px solid rgba(177,199,214,.8)!important;border-radius:16px!important;
+  box-shadow:var(--v5-shadow)!important;background:#fff!important;
+}
+#mainContent .card:hover,#mainContent .dashboard-card:hover,#mainContent .section-card:hover{
+  border-color:#b6d8d5!important;box-shadow:0 16px 36px rgba(13,43,64,.12)!important;
+}
+#mainContent button,#mainContent .btn,#mainContent .tab-btn,#mainContent .smart-category{
+  font-family:var(--v5-font)!important;font-weight:750!important;letter-spacing:.005em;
+  transition:transform .2s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease!important;
+}
+#mainContent button:hover,#mainContent .btn:hover{transform:translateY(-1px)}
+#mainContent .table-container,.balance-work-container{
+  border:1px solid #d5e1e9!important;border-radius:13px!important;background:#fff!important;
+  box-shadow:0 6px 18px rgba(17,50,72,.045)!important;overflow:auto!important;
+}
+#mainContent table{font-size:12.5px!important;color:#21394d!important;background:#fff!important}
+#mainContent table thead th,#mainContent table th{
+  background:linear-gradient(110deg,#123d5a 0%,#087b78 100%)!important;
+  color:#fff!important;font-size:11.5px!important;font-weight:800!important;
+  letter-spacing:.02em!important;padding:12px 13px!important;white-space:nowrap;
+}
+#mainContent table tbody td{
+  color:#263f53!important;font-size:12.5px!important;font-weight:550!important;
+  padding:10px 13px!important;border-color:#e0e8ee!important;vertical-align:middle;
+}
+#mainContent table tbody tr:nth-child(even) td{background:#f4f8fb!important}
+#mainContent table tbody tr:nth-child(odd) td{background:#fff!important}
+#mainContent table tbody tr:hover td{background:#eaf7f4!important}
+#mainContent table tfoot td,#mainContent table tfoot th{
+  background:#e8f5f2!important;color:#105c58!important;font-weight:850!important;
+}
+#mainNavTabs,.smart-nav,.smart-subnav,.sub-nav,.sub-tabs,.tab-navigation{
+  border:1px solid #d4e1e9!important;border-radius:15px!important;
+  background:rgba(255,255,255,.97)!important;box-shadow:0 7px 20px rgba(16,52,75,.06)!important;
+}
+.smart-category.smart-standalone{color:#173d55!important}
+.smart-category.active,.tab-btn.active,.sub-tab-btn.active{
+  background:linear-gradient(135deg,#123d5a,#087f78)!important;color:#fff!important;
+  border-color:transparent!important;box-shadow:0 7px 18px rgba(8,127,120,.2)!important;
+}
+.tab-content{animation:v5FadeUp .32s ease both}
+@keyframes v5FadeUp{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+/* Fix the washed-out AIS crate planner hero seen in the supplied screenshot. */
+#packingPlannerTab .card.pp-hero,
+#packingPlannerTab .pp-hero{
+  display:flex!important;position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  background:linear-gradient(112deg,#102f4b 0%,#075c70 54%,#07866f 100%)!important;
+  background-color:#103b58!important;color:#fff!important;border:1px solid rgba(121,225,205,.38)!important;
+  border-radius:18px!important;padding:25px 27px!important;
+  box-shadow:0 16px 36px rgba(9,53,70,.2)!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#packingPlannerTab .pp-hero:before{
+  content:"";position:absolute;z-index:-1;width:360px;height:360px;right:4%;top:-260px;
+  border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.19),transparent 68%);
+}
+#packingPlannerTab .pp-hero h2,#packingPlannerTab .pp-hero h2 i{
+  color:#fff!important;font-size:clamp(21px,2vw,28px)!important;font-weight:850!important;
+  text-shadow:0 2px 12px rgba(0,20,35,.24)!important;
+}
+#packingPlannerTab .pp-hero p{color:#e4f6fb!important;font-size:13px!important;font-weight:550!important;opacity:1!important}
+#packingPlannerTab .pp-hero .pp-kicker{color:#a8f4dc!important;font-size:10.5px!important;font-weight:850!important;letter-spacing:1.8px!important}
+#packingPlannerTab .pp-flow span{
+  color:#f4fffd!important;background:rgba(255,255,255,.12)!important;
+  border:1px solid rgba(255,255,255,.35)!important;border-radius:10px!important;
+  font-size:11px!important;font-weight:800!important;backdrop-filter:blur(8px);
+}
+#packingPlannerTab .pp-flow i{color:#b7f1df!important}
+#packingPlannerTab .pp-subnav{
+  padding:8px!important;gap:9px!important;background:#f8fbfd!important;
+  border:1px solid #d7e3eb!important;border-radius:14px!important;
+}
+#packingPlannerTab .pp-subtab{
+  min-height:42px!important;padding:11px 15px!important;border-radius:10px!important;
+  background:#fff!important;color:#24465d!important;border:1px solid #d2dfe7!important;
+  font-size:12.5px!important;font-weight:800!important;
+}
+#packingPlannerTab .pp-subtab:hover{background:#edf8f5!important;border-color:#9ccfc5!important}
+#packingPlannerTab .pp-subtab.active{
+  background:linear-gradient(135deg,#123d5a,#087f78)!important;color:#fff!important;
+  border-color:transparent!important;box-shadow:0 6px 15px rgba(8,127,120,.2)!important;
+}
+#packingPlannerTab .pp-section-head h3{color:#153f59!important;font-size:17px!important;font-weight:850!important}
+#packingPlannerTab .pp-section-head p{color:#607789!important;font-size:12.5px!important}
+#packingPlannerTab .pp-pl-select-grid label{color:#36536a!important;font-size:12px!important;font-weight:800!important}
+#packingPlannerTab .pp-stats>div,#packingPlannerTab .pp-result{
+  background:linear-gradient(145deg,#fff,#f0f8fa)!important;border:1px solid #d8e8ed!important;
+  border-radius:13px!important;box-shadow:0 5px 14px rgba(14,61,75,.05)!important;
+}
+#packingPlannerTab .pp-stats b,#packingPlannerTab .pp-breakdown{color:#08796f!important}
+#packingPlannerTab .pp-visual-card,#packingPlannerTab .pp-dim-card{
+  background:#fff!important;border:1px solid #d5e2e9!important;border-radius:14px!important;
+  box-shadow:0 7px 18px rgba(15,50,72,.05)!important;
+}
+#packingPlannerTab .pp-visual-stage,#packingPlannerTab .pp-3d-stage,#packingPlannerTab #ppContainerVisual{
+  background:linear-gradient(145deg,#edf5f9,#f9fcfd)!important;border:1px dashed #b6cbd7!important;border-radius:12px!important;
+}
+#packingPlannerTab .pp-note{background:#edf9f5!important;border:1px solid #b9e4d7!important;color:#175c51!important}
+
+/* Dashboard header and logo: enforce strong contrast where header is merged into hero. */
+.dashboard-merged-header{
+  background:linear-gradient(115deg,rgba(8,35,57,.97),rgba(7,83,91,.96) 58%,rgba(8,112,91,.95))!important;
+  border:1px solid rgba(137,224,207,.32)!important;border-radius:15px!important;
+  box-shadow:0 12px 30px rgba(0,25,42,.2)!important;
+}
+.dashboard-merged-header .header-titles h1,
+.dashboard-merged-header .header-titles h1 span{color:#fff!important;text-shadow:0 2px 10px rgba(0,0,0,.2)!important}
+.dashboard-merged-header .header-titles p{color:#e1f6f2!important;opacity:1!important}
+.dashboard-merged-header .header-titles p #userRoleBadge{color:#fff!important}
+.dashboard-merged-header .header-clock-slot,
+.dashboard-merged-header .header-clock-slot *{color:#f2fffc!important}
+.dashboard-merged-header .header-actions-group .btn{font-weight:800!important}
+.dashboard-merged-header .alumex-logo-frame{background:rgba(255,255,255,.96)!important;border:1px solid rgba(255,255,255,.6)!important}
+
+/* More legible small metadata and numeric values */
+#mainContent .muted,#mainContent .text-muted,.text-muted{color:#607789}
+#mainContent .kpi-card strong,#mainContent .outsource-kpi strong{font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+#mainContent .status-badge,#mainContent .badge{font-weight:800!important}
+@media(max-width:760px){
+  #packingPlannerTab .card.pp-hero,#packingPlannerTab .pp-hero{padding:18px!important}
+  #packingPlannerTab .pp-hero h2{font-size:21px!important}
+  #packingPlannerTab .pp-flow{gap:6px!important}
+  #packingPlannerTab .pp-flow span{padding:8px 9px!important;font-size:10px!important}
+  #mainContent table tbody td{padding:9px 10px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

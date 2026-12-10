@@ -168,11 +168,65 @@ function updateRoleUI() {
     document.querySelectorAll('.admin-restricted-area').forEach(el => { el.style.display = 'none'; });
   }
 
+  applyPlannerViewOnly();
   setTimeout(() => {
     renderProfileSummaryTable(); renderPoDetailsTable(); renderMasterCatalog(); renderShipmentHistoryTable();
     renderPackingListTable(); renderCardboardStock(); renderDailyInstructions(); renderHistoryData();
     renderRejectTable(); renderRecoverTable();
   }, 50);
+}
+
+// Planner is a complete read-only viewer: all pages remain navigable, while
+// data-entry controls and mutation actions are blocked consistently.
+function applyPlannerViewOnly(){
+  const planner=currentUserRole==='Planner';
+  document.body.classList.toggle('planner-readonly',planner);
+  if(!planner){
+    document.querySelectorAll('[data-planner-disabled="1"]').forEach(el=>{el.disabled=false;el.removeAttribute('aria-disabled');delete el.dataset.plannerDisabled;});
+    return;
+  }
+  const isFilterControl=el=>{
+    const id=(el.id||'')+' '+(el.name||'');
+    return /filter|search|monthfilter|dashboardmonth|periodfilter/i.test(id)
+      || !!el.closest('.filter-row,.filter-group,.filter-panel,.dashboard-filter,.outsource-month-filter,[data-view-filter="true"]');
+  };
+  document.querySelectorAll('input:not([type="hidden"]),select,textarea').forEach(el=>{
+    if(isFilterControl(el))return;
+    el.disabled=true;el.dataset.plannerDisabled='1';el.setAttribute('aria-disabled','true');
+  });
+  // Entry panels are intentionally hidden, but this also protects forms which
+  // were not tagged with the shared admin-restricted class in older pages.
+  document.querySelectorAll('form').forEach(form=>{
+    if(form.closest('#roleLoginOverlay'))return;
+    if(!form.matches('[data-view-filter="true"]')){
+      form.querySelectorAll('input,select,textarea,button[type="submit"]').forEach(el=>{
+        if(isFilterControl(el))return;
+        el.disabled=true;el.dataset.plannerDisabled='1';el.setAttribute('aria-disabled','true');
+      });
+    }
+  });
+}
+if(!window.__aisPlannerGuardBound){
+  window.__aisPlannerGuardBound=true;
+  const plannerObserver=new MutationObserver(()=>{if(currentUserRole==='Planner')applyPlannerViewOnly();});
+  document.addEventListener('DOMContentLoaded',()=>plannerObserver.observe(document.body,{childList:true,subtree:true}));
+  document.addEventListener('click',function(event){
+    if(currentUserRole!=='Planner')return;
+    const control=event.target.closest('button,[role="button"],input[type="submit"],a');
+    if(!control)return;
+    if(control.matches('.tab-btn,.smart-category,[data-tab],.nav-link') || control.closest('#mainNavTabs'))return;
+    if(control.matches('[data-view-action="true"],.export-btn,.print-btn') || control.closest('.filter-row,.filter-group,.filter-panel,.dashboard-filter'))return;
+    const action=(control.getAttribute('onclick')||control.getAttribute('onchange')||'').toLowerCase();
+    const label=(control.innerText||control.getAttribute('aria-label')||control.title||'').toLowerCase();
+    const mutating=/save|insert|add|edit|update|delete|remove|reset|upload|import|undo|complete|markdone|adjust|process|submit|manualcrate|stockin|stockout|recover|reject|outsource/i.test(action)
+      || /save|add new|edit|delete|remove|reset|upload|import|undo|mark done|complete|save\s+(in|out)|save\s+profile|save\s+plant/i.test(label);
+    if(mutating){event.preventDefault();event.stopImmediatePropagation();showToast('Planner access is view-only. Ask Admin to enter or edit data.','warning');}
+  },true);
+  document.addEventListener('submit',function(event){
+    if(currentUserRole==='Planner'&&!event.target.matches('[data-view-filter="true"]')){
+      event.preventDefault();event.stopImmediatePropagation();showToast('Planner access is view-only. Ask Admin to enter or edit data.','warning');
+    }
+  },true);
 }
 
 function saveMasterExtrasLocally() { const extras = masterData.map(m => ({ p: m.profile, l: m.length, i: m.itemCode, ex: m.exLength, cap: m.boxCapacity, mat: m.material })); localStorage.setItem('alumex_master_extras', JSON.stringify(extras)); }
@@ -13106,6 +13160,34 @@ async function saveOutsourceRecord(){
   if(!masterData.some(m=>String(m.profile).trim()===profile)){showToast('Selected profile is not available in Master Catalog.','error');return;}
   const masterMatch=masterData.find(m=>String(m.profile).trim()===profile&&String(m.itemCode).trim()===item&&String(m.length).trim()===String(length));
   if(!masterMatch){showToast('Selected profile / item code / length is not found in Master Catalog.','error');return;}
+  const normalizedGate=gate.trim().toLowerCase();
+  const duplicate=direction==='IN'?outsourceRecords.find(r=>
+    String(r.direction).toUpperCase()==='IN'
+    &&String(r.gate_pass_no||'').trim().toLowerCase()===normalizedGate
+    &&String(r.profile).trim()===profile
+    &&String(r.item_code).trim().toLowerCase()===item.trim().toLowerCase()
+    &&cleanLen(r.length_mm)===cleanLen(length)
+    &&Number(r.qty_pcs)===qty
+  ):null;
+  if(duplicate){
+    showToast(`Duplicate IN blocked: Gate Pass ${gate}, Profile ${profile}, ${item}, ${length} mm, ${qty} PCS already exists (record #${duplicate.id}). Delete the incorrect IN row below if it was entered by mistake.`,'warning');
+    return;
+  }
+  if(direction==='IN'){
+    const alreadyOut=outsourceRecords.filter(r=>String(r.direction).toUpperCase()==='OUT'
+      &&String(r.profile).trim()===profile
+      &&String(r.item_code).trim().toLowerCase()===item.trim().toLowerCase()
+      &&cleanLen(r.length_mm)===cleanLen(length)).reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+    const alreadyIn=outsourceRecords.filter(r=>String(r.direction).toUpperCase()==='IN'
+      &&String(r.profile).trim()===profile
+      &&String(r.item_code).trim().toLowerCase()===item.trim().toLowerCase()
+      &&cleanLen(r.length_mm)===cleanLen(length)).reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+    const available=Math.max(0,alreadyOut-alreadyIn);
+    if(qty>available){
+      showToast(`IN quantity exceeds the outstanding OUT balance. Available: ${available.toLocaleString()} PCS; entered: ${qty.toLocaleString()} PCS. Check the OUT records first.`,'error');
+      return;
+    }
+  }
   const entry={txn_date:date,direction,gate_pass_no:gate,outsource_location:location,profile,item_code:item,length_mm:Number(length),qty_pcs:qty,note,created_by:currentUserRole};
   const btn=document.querySelector('#outsourceEntryArea button[onclick="saveOutsourceRecord()"]');
   if(btn){btn.disabled=true;btn.dataset.oldText=btn.textContent;btn.textContent='Saving…';}
@@ -13132,6 +13214,26 @@ async function loadOutsourceRecords(){
     const targets=['outsourceSummaryBody','outsourceOutBody','outsourceInBody'];
     targets.forEach((id,i)=>{const el=document.getElementById(id);if(el)el.innerHTML=`<tr><td colspan="${i?9:9}" style="color:#b91c1c">Could not load outsource data. Run the included SQL migration and check table access.</td></tr>`;});
     showToast('Outsource records could not be loaded. Check SQL migration / permissions.','error');
+  }
+}
+async function deleteOutsourceInRecord(recordId){
+  if(currentUserRole!=='Admin'){showToast('Only Admin can delete outsource IN records.','error');return;}
+  const record=outsourceRecords.find(r=>String(r.id)===String(recordId));
+  if(!record||String(record.direction).toUpperCase()!=='IN'){showToast('Only an existing IN transaction can be deleted here.','error');return;}
+  const label=`Gate Pass ${record.gate_pass_no} • Profile ${record.profile} • ${record.item_code} • ${Number(record.length_mm).toLocaleString()} mm • ${Number(record.qty_pcs).toLocaleString()} PCS`;
+  if(!window.confirm(`Delete this IN transaction?\n\n${label}\n\nThis will automatically restore the quantity to the outstanding OUT balance. The original OUT record will remain unchanged.`))return;
+  try{
+    const {data,error}=await supabaseClient.from('outsource_records').delete().eq('id',record.id).select('id');
+    if(error)throw error;
+    if(!Array.isArray(data)||!data.some(x=>String(x.id)===String(record.id))){
+      throw new Error('No row was deleted. Apply the V4.5 SQL migration and verify delete permission.');
+    }
+    outsourceRecords=outsourceRecords.filter(r=>String(r.id)!==String(record.id));
+    renderOutsourceTables();
+    showToast(`IN transaction deleted. ${Number(record.qty_pcs).toLocaleString()} PCS is restored to the outstanding OUT balance.`,'success');
+  }catch(e){
+    console.error('Outsource IN delete failed',e);
+    showToast(`Could not delete IN transaction: ${e?.message||e}. Apply supabase_outsource_duplicate_delete_fix_v2.sql.`,'error');
   }
 }
 function getOutsourceMasterWeight(record){
@@ -13189,9 +13291,10 @@ function renderOutsourceTables(){
       <td>${outsourceEsc(r.txn_date)}</td><td>${outsourceEsc(r.gate_pass_no)}</td><td>${outsourceEsc(r.outsource_location)}</td>
       <td>${outsourceEsc(r.profile)}</td><td>${outsourceEsc(r.item_code)}</td><td>${Number(r.length_mm).toLocaleString()}</td>
       <td style="font-weight:900">${Number(r.qty_pcs).toLocaleString()}</td><td class="outsource-kg-cell">${fmt(getOutsourceRecordWeight(r))}</td><td>${outsourceEsc(r.note||'')}</td>
-    </tr>`).join(''):`<tr><td colspan="9">No ${id==='outsourceOutBody'?'OUT':'IN'} records.</td></tr>`;
+      ${id==='outsourceInBody'?`<td>${currentUserRole==='Admin'?`<button type="button" class="btn btn-danger outsource-delete-btn" onclick="deleteOutsourceInRecord('${String(r.id).replace(/'/g,'')}')" title="Delete mistaken IN record"><i class="fa-solid fa-trash"></i> Delete</button>`:'<span class="ais-readonly-pill"><i class="fa-solid fa-lock"></i> View only</span>'}</td>`:''}
+    </tr>`).join(''):`<tr><td colspan="${id==='outsourceInBody'?10:9}">No ${id==='outsourceOutBody'?'OUT':'IN'} records.</td></tr>`;
     const foot=document.getElementById(footId);
-    if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${qtySum(list).toLocaleString()} PCS</th><th>${fmt(weightSum(list))} KG</th><th></th></tr>`:'';
+    if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${qtySum(list).toLocaleString()} PCS</th><th>${fmt(weightSum(list))} KG</th><th></th>${id==='outsourceInBody'?'<th></th>':''}</tr>`:'';
   };
   renderTx(out,'outsourceOutBody','outsourceOutFoot');renderTx(ins,'outsourceInBody','outsourceInFoot');
 }

@@ -1,0 +1,81 @@
+/* AIS Tracker V4.6 — Professional Industrial UI layer.
+   Presentation-only: preserves existing application logic and Supabase schema. */
+:root{
+  --ais-ink:#152b3f;--ais-muted:#617487;--ais-navy:#123b59;--ais-teal:#087f78;
+  --ais-green:#0c9a72;--ais-line:#d7e3eb;--ais-surface:#fff;--ais-soft:#f3f8fb;
+  --ais-shadow:0 10px 28px rgba(16,45,68,.075);--ais-radius:16px;
+}
+html{scroll-behavior:smooth}
+body{color:var(--ais-ink);background:linear-gradient(145deg,#edf4f8 0%,#e8f5f1 55%,#f4f7fb 100%);font-family:"Inter","Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.005em}
+#mainContent{color:var(--ais-ink)}
+.card,.dashboard-card,.section-card,.outsource-weight-dashboard,.outsource-entry-card,.table-card,.content-card{
+  border:1px solid rgba(180,201,215,.72)!important;border-radius:var(--ais-radius)!important;
+  box-shadow:var(--ais-shadow)!important;background:rgba(255,255,255,.97)!important;
+  transition:box-shadow .22s ease,border-color .22s ease,transform .22s ease;
+}
+.card:hover,.dashboard-card:hover,.section-card:hover{box-shadow:0 14px 34px rgba(16,45,68,.105)!important;border-color:#b5d3d8!important}
+h1,h2,h3,h4,.section-title,.card-title{color:var(--ais-navy)}
+h2,.section-title{font-weight:850;letter-spacing:-.025em}
+.section-title:after,.section-header:after{background:linear-gradient(90deg,#0b827c,#24b887)!important}
+button,.btn{border-radius:10px;font-weight:750;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+button:hover,.btn:hover{transform:translateY(-1px);filter:saturate(1.06);box-shadow:0 7px 17px rgba(18,59,89,.14)}
+input,select,textarea{border:1px solid #cbd9e3!important;border-radius:10px!important;color:#18344a!important;background:#fff!important;min-height:39px;transition:border-color .18s ease,box-shadow .18s ease}
+input:focus,select:focus,textarea:focus{outline:none!important;border-color:#159b8d!important;box-shadow:0 0 0 3px rgba(21,155,141,.13)!important}
+label{color:#40596d;font-weight:750}
+.table-container{border:1px solid #d4e0e8!important;border-radius:13px!important;overflow:auto!important;background:#fff;box-shadow:0 5px 16px rgba(20,50,70,.045)}
+table{border-collapse:separate!important;border-spacing:0!important;color:#23394c}
+thead th,table thead th{background:linear-gradient(110deg,#123d5a,#087f78)!important;color:#fff!important;border-color:rgba(255,255,255,.12)!important;font-weight:850!important;letter-spacing:.015em;padding:12px 13px!important;white-space:nowrap}
+tbody td{border-color:#e0e8ee!important;padding:10px 13px!important;vertical-align:middle}
+tbody tr:nth-child(even){background:#f4f8fb!important}
+tbody tr:nth-child(odd){background:#fff!important}
+tbody tr:hover{background:#eaf7f4!important;transition:background .15s ease}
+tfoot th,tfoot td{background:#e8f5f2!important;color:#105a58!important;font-weight:900!important;border-top:2px solid #0b827c!important;padding:12px 13px!important}
+/* Global page and sub-navigation */
+#mainNavTabs,.sub-nav,.sub-tabs,.tab-navigation{border:1px solid #d5e2e9!important;border-radius:16px!important;background:rgba(255,255,255,.94)!important;box-shadow:0 6px 20px rgba(18,59,89,.055)!important}
+.tab-btn,.smart-category{font-weight:750!important;transition:all .2s ease!important}
+.tab-btn.active,.sub-tab-btn.active{background:linear-gradient(135deg,#123d5a,#087f78)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 16px rgba(8,127,120,.18)!important}
+.tab-content{animation:aisPageEnter .28s ease both}
+@keyframes aisPageEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+/* Outsource page: refined entry, KPI and ledger styling */
+#outsourceTab .outsource-entry-card{background:linear-gradient(135deg,#f5fbff 0%,#effaf6 100%)!important;border:1px solid #b8dcd8!important;border-left:5px solid #0b827c!important;padding:21px!important}
+#outsourceTab .outsource-entry-card h4{font-size:17px!important;color:#123d5a!important;font-weight:900!important;border-bottom:1px solid #d8e8eb;padding-bottom:12px}
+#outsourceTab .outsource-help{font-size:12px!important;line-height:1.65;color:#526a7c!important}
+#outsourceTab .outsource-weight-dashboard{padding:20px!important}
+#outsourceTab .outsource-month-filter{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+#outsourceTab .outsource-month-filter label{font-size:15px!important;color:#123d5a!important;font-weight:900!important}
+#outsourceTab .outsource-month-filter input{max-width:260px;background:#123047!important;color:#fff!important;border:1px solid #234b64!important;font-weight:750}
+#outsourceTab .outsource-summary-grid{gap:13px!important}
+#outsourceTab .outsource-kpi{position:relative;overflow:hidden;background:linear-gradient(145deg,#fff,#eff9f7)!important;border:1px solid #d4e9e5!important;border-radius:14px!important;padding:17px!important;box-shadow:0 5px 15px rgba(16,75,75,.055)!important}
+#outsourceTab .outsource-kpi:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:linear-gradient(#0b827c,#23b887)}
+#outsourceTab .outsource-kpi small{color:#64798a!important;font-size:10px!important;letter-spacing:.07em!important}
+#outsourceTab .outsource-kpi strong{color:#087f78!important;font-size:25px!important;font-weight:900!important;letter-spacing:-.03em}
+#outsourceTab .outsource-kpi em{display:block;margin-top:5px;color:#314c60!important;font-style:normal;font-weight:750}
+#outsourceTab .outsource-weight-note{padding:12px 14px;border-radius:11px;background:#f1f6fa;border:1px solid #dce7ee;color:#496174!important;font-size:12px!important;line-height:1.65}
+#outsourceTab .table-container{margin-top:10px}
+#outsourceTab table{min-width:900px}
+#outsourceTab #outsourceSummaryBody td,#outsourceTab #outsourceOutBody td,#outsourceTab #outsourceInBody td{font-variant-numeric:tabular-nums}
+#outsourceTab .outsource-kg-out{color:#155f9b;font-weight:850}
+#outsourceTab .outsource-kg-in{color:#087f62;font-weight:850}
+#outsourceTab .outsource-balance-pcs,#outsourceTab .outsource-balance-kg{font-weight:900;color:#0c6e62;background:#edfaf5}
+#outsourceTab .outsource-kg-cell{font-weight:850;color:#155f9b}
+#outsourceTab .outsource-delete-btn{font-size:11px;padding:7px 10px}
+.ais-readonly-pill{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:999px;background:#eef3f7;color:#627487;font-size:10px;font-weight:850}
+/* Planner: clearly communicate view-only access; keep navigation, filters and exports usable. */
+body.planner-readonly:after{content:"PLANNER VIEW · READ ONLY";position:fixed;right:16px;bottom:14px;z-index:9990;padding:9px 13px;border-radius:999px;background:rgba(18,59,89,.94);color:#fff;font-size:10px;font-weight:900;letter-spacing:.08em;box-shadow:0 6px 18px rgba(18,59,89,.2);pointer-events:none}
+body.planner-readonly [data-planner-disabled="1"]{opacity:.7!important;cursor:not-allowed!important;background:#f0f4f7!important}
+body.planner-readonly .admin-restricted-area:not(.tab-btn):not([data-tab]):not(.smart-category){display:none!important}
+body.planner-readonly .outsource-delete-btn{display:none!important}
+/* Dark mode parity */
+body.dark-mode{--ais-ink:#e5eef5;--ais-muted:#a8bac9;--ais-navy:#d9e9f4;--ais-line:#30485a;--ais-surface:#172b3b;--ais-soft:#203748;background:linear-gradient(145deg,#0d1c29,#122b34 60%,#152536)!important;color:#e5eef5!important}
+body.dark-mode .card,body.dark-mode .dashboard-card,body.dark-mode .section-card,body.dark-mode .outsource-weight-dashboard,body.dark-mode .outsource-entry-card,body.dark-mode .content-card{background:rgba(23,43,59,.97)!important;border-color:#355064!important;color:#e5eef5!important}
+body.dark-mode h1,body.dark-mode h2,body.dark-mode h3,body.dark-mode h4,body.dark-mode label{color:#d9e9f4!important}
+body.dark-mode tbody tr:nth-child(even){background:#203748!important}body.dark-mode tbody tr:nth-child(odd){background:#172b3b!important}body.dark-mode tbody td{color:#dce8f0!important;border-color:#344c5d!important}
+body.dark-mode tfoot th,body.dark-mode tfoot td{background:#17443f!important;color:#baf2df!important}
+body.dark-mode input,body.dark-mode select,body.dark-mode textarea{background:#203748!important;color:#e5eef5!important;border-color:#466174!important}
+body.dark-mode #outsourceTab .outsource-kpi{background:linear-gradient(145deg,#1c3547,#183d3a)!important;border-color:#345b5b!important}
+body.dark-mode #outsourceTab .outsource-kpi small,body.dark-mode #outsourceTab .outsource-kpi em{color:#b9cbd8!important}
+body.dark-mode #outsourceTab .outsource-weight-note{background:#203748;border-color:#3a5365;color:#d3e1ea!important}
+body.dark-mode .ais-readonly-pill{background:#30485a;color:#d1deea}
+@media(max-width:850px){#outsourceTab .outsource-month-filter{align-items:stretch}#outsourceTab .outsource-month-filter input{max-width:none;width:100%}#outsourceTab .outsource-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:520px){#outsourceTab .outsource-summary-grid{grid-template-columns:1fr 1fr!important}#outsourceTab .outsource-kpi{padding:12px!important}#outsourceTab .outsource-kpi strong{font-size:19px!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

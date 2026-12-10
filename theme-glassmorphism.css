@@ -328,3 +328,9 @@ body.dark-mode .outsource-weight-kpis .outsource-kpi em{color:#d5e8ee}
 body.dark-mode .outsource-weight-note{background:#173449;border-color:#345b72;color:#c6dce9}
 @media(max-width:900px){.outsource-weight-kpis{grid-template-columns:repeat(2,minmax(145px,1fr))}}
 @media(max-width:520px){.outsource-weight-kpis{grid-template-columns:1fr}.outsource-weight-kpis .outsource-kpi{min-height:76px}}
+
+/* V4.5 Outsource IN correction controls */
+.outsource-delete-btn{white-space:nowrap;padding:7px 10px!important;font-size:11px!important;border-radius:8px!important}
+.outsource-delete-btn:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(185,28,28,.16)}
+#outsourceInBody td:last-child{min-width:92px}
+@media(max-width:700px){.outsource-delete-btn{padding:6px 8px!important;font-size:10px!important}}
