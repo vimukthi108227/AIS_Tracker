@@ -1,0 +1,267 @@
+/* AIS Tracker V6.0 — Alumex Corporate Clarity Theme
+   Presentation-only stylesheet. No application logic, records, Supabase schema,
+   permissions, stock calculations, or saved data are changed. */
+:root{
+  --alumex-navy:#12364f;
+  --alumex-deep:#0d2b40;
+  --alumex-green:#087653;
+  --alumex-teal:#07877e;
+  --alumex-mint:#21a879;
+  --alumex-ink:#203648;
+  --alumex-muted:#5b7081;
+  --alumex-line:#d7e2e8;
+  --alumex-surface:#ffffff;
+  --alumex-soft:#f2f7f8;
+  --alumex-shadow:0 8px 24px rgba(15,48,66,.075);
+  --alumex-radius:15px;
+}
+html{scroll-behavior:smooth}
+body,#mainContent,button,input,select,textarea,table{
+  font-family:Inter,"Plus Jakarta Sans","Segoe UI",Arial,sans-serif!important;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body{color:var(--alumex-ink)!important;background:linear-gradient(145deg,#eef4f6 0%,#eaf4f0 52%,#f5f8fa 100%)!important;font-size:14px!important;line-height:1.5!important}
+#mainContent{color:var(--alumex-ink)!important}
+#mainContent h1,#mainContent h2,#mainContent h3,#mainContent h4,
+#mainContent .section-title,#mainContent .card-title{
+  color:var(--alumex-navy)!important;font-family:"Plus Jakarta Sans",Inter,"Segoe UI",sans-serif!important;
+  font-weight:800!important;letter-spacing:-.025em!important;line-height:1.3!important;
+}
+#mainContent p{color:var(--alumex-muted);line-height:1.6}
+#mainContent small{color:#607487}
+#mainContent label,.form-group label{color:#344e61!important;font-weight:750!important;letter-spacing:.005em}
+#mainContent .card,#mainContent .dashboard-card,#mainContent .section-card,
+#mainContent .table-card,#mainContent .content-card,#mainContent .outsource-weight-dashboard,
+#mainContent .outsource-entry-card{
+  background:#fff!important;border:1px solid var(--alumex-line)!important;border-radius:var(--alumex-radius)!important;
+  box-shadow:var(--alumex-shadow)!important;
+}
+#mainContent .card:hover,#mainContent .dashboard-card:hover,#mainContent .section-card:hover{
+  border-color:#b8d8cf!important;box-shadow:0 13px 30px rgba(15,48,66,.105)!important;
+}
+/* High-contrast feature headers: prevent global card/heading rules washing out text. */
+#mainContent .cargo-banner-header{
+  background:linear-gradient(110deg,#12364f 0%,#087653 58%,#07877e 100%)!important;
+  color:#fff!important;border:0!important;border-radius:13px!important;
+  box-shadow:0 8px 20px rgba(10,62,65,.18)!important;
+}
+#mainContent .cargo-banner-header h1,#mainContent .cargo-banner-header h2,
+#mainContent .cargo-banner-header h3,#mainContent .cargo-banner-header i{
+  color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.12)!important;
+}
+#mainContent .po-material-hero{
+  background:linear-gradient(115deg,#12364f 0%,#075f60 58%,#087653 100%)!important;
+  color:#fff!important;border:1px solid rgba(23,160,128,.38)!important;
+  box-shadow:0 12px 28px rgba(9,70,73,.16)!important;
+}
+#mainContent .po-material-hero h3,#mainContent .po-material-hero p,
+#mainContent .po-material-hero i{color:#f7fffc!important}
+#mainContent .po-material-hero p{opacity:1!important;font-size:13px!important}
+#mainContent .po-material-kicker{color:#baf2d9!important;font-weight:850!important;opacity:1!important}
+#mainContent .po-material-hero-icon{color:#fff!important;background:rgba(255,255,255,.14)!important}
+#mainContent .team-performance-hero{
+  background:linear-gradient(115deg,#12364f 0%,#075f60 60%,#087653 100%)!important;
+  color:#fff!important;border:0!important;box-shadow:0 12px 28px rgba(9,70,73,.16)!important;
+}
+#mainContent .team-performance-hero h1,#mainContent .team-performance-hero h2,
+#mainContent .team-performance-hero h3,#mainContent .team-performance-hero h4,
+#mainContent .team-performance-hero p,#mainContent .team-performance-hero i,
+#mainContent .team-performance-hero span{color:#fff!important;opacity:1!important}
+#mainContent .team-performance-hero p{color:#e3f5f0!important}
+/* Forms */
+#mainContent input,#mainContent select,#mainContent textarea,
+#mainContent .form-control{
+  min-height:41px!important;border:1px solid #cbd9e1!important;border-radius:10px!important;
+  background:#fff!important;color:#20394b!important;font-size:13px!important;font-weight:600!important;
+  box-shadow:inset 0 1px 2px rgba(16,43,60,.025)!important;
+}
+#mainContent input::placeholder,#mainContent textarea::placeholder{color:#8293a0!important;font-weight:450!important}
+#mainContent input:focus,#mainContent select:focus,#mainContent textarea:focus,
+#mainContent .form-control:focus{outline:0!important;border-color:#07877e!important;box-shadow:0 0 0 3px rgba(7,135,126,.14)!important}
+/* Tables */
+#mainContent .table-container,#mainContent .table-responsive,.table-container,.balance-work-container{
+  border:1px solid #d5e0e6!important;border-radius:13px!important;background:#fff!important;
+  box-shadow:0 5px 16px rgba(17,50,72,.045)!important;overflow:auto!important;
+}
+#mainContent table{font-size:12.5px!important;color:#263d4e!important;background:#fff!important;border-collapse:separate!important;border-spacing:0!important}
+#mainContent table thead th,#mainContent table th{
+  background:linear-gradient(110deg,#12364f 0%,#08766f 100%)!important;color:#fff!important;
+  border-color:rgba(255,255,255,.16)!important;font-weight:800!important;letter-spacing:.01em!important;
+}
+#mainContent table tbody td{color:#2d4353!important;border-color:#e0e8ed!important}
+#mainContent table tbody tr:nth-child(even) td{background:#f3f7f9!important}
+#mainContent table tbody tr:nth-child(odd) td{background:#fff!important}
+#mainContent table tbody tr:hover td{background:#eaf6f1!important}
+#mainContent table tfoot th,#mainContent table tfoot td{background:#e5f4ee!important;color:#105b4a!important;font-weight:850!important}
+/* Navigation */
+#mainNavTabs,.smart-nav,.smart-subnav{border-color:#d7e2e8!important;box-shadow:0 6px 18px rgba(15,48,66,.055)!important}
+.smart-category,.smart-submenu .tab-btn,.tab-btn,.sub-tab-btn{
+  font-family:Inter,"Plus Jakarta Sans",sans-serif!important;font-weight:700!important;
+  transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease!important;
+}
+.smart-category.active,.tab-btn.active,.sub-tab-btn.active{
+  background:linear-gradient(120deg,#12364f,#087653)!important;color:#fff!important;border-color:#087653!important;
+  box-shadow:0 5px 14px rgba(8,118,83,.17)!important;
+}
+.smart-category.active i,.tab-btn.active i,.sub-tab-btn.active i{color:#baf2d9!important}
+.smart-category:hover,.smart-submenu .tab-btn:hover,.tab-btn:hover,.sub-tab-btn:hover{transform:translateY(-1px)}
+/* Buttons */
+#mainContent button,#mainContent .btn{font-family:Inter,"Plus Jakarta Sans",sans-serif!important;font-weight:750!important;border-radius:10px!important;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important}
+#mainContent button:hover,#mainContent .btn:hover{transform:translateY(-1px);filter:brightness(1.035)}
+#mainContent .btn-primary,#mainContent .btn-success,#mainContent .btn-accent{
+  background:linear-gradient(120deg,#12364f,#087653)!important;color:#fff!important;border-color:transparent!important;
+}
+#mainContent .btn-danger{background:#b93848!important;color:#fff!important;border-color:#b93848!important}
+#mainContent button:focus-visible,#mainContent a:focus-visible,#mainContent input:focus-visible,
+#mainContent select:focus-visible,#mainContent textarea:focus-visible{outline:3px solid rgba(7,135,126,.35)!important;outline-offset:2px!important}
+/* Summary cards and small information panels */
+#mainContent .po-material-metric,#mainContent .outsource-kpi{
+  border:1px solid #d5e7e1!important;border-radius:12px!important;box-shadow:0 3px 10px rgba(17,50,72,.035)!important;
+}
+#mainContent .po-material-metric strong,#mainContent .outsource-kpi strong{color:#087653!important}
+#mainContent .po-material-metric span,#mainContent .po-material-footnote{color:#586f7f!important}
+/* Readability and accessibility */
+#mainContent .muted,#mainContent .text-muted{color:#63798a!important}
+#mainContent .help-text,#mainContent .outsource-help{color:#586f7f!important}
+#mainContent .card h3{border-color:#e1e9ed}
+#mainContent .badge,#mainContent .status-badge{font-weight:750}
+@media(max-width:900px){
+  body{font-size:13.5px!important}
+  #mainContent .card{border-radius:13px!important}
+  #mainContent table{font-size:12px!important}
+}
+@media(max-width:600px){
+  #mainContent .cargo-banner-header{padding:13px 15px!important}
+  #mainContent .cargo-banner-header h2{font-size:16px!important}
+  #mainContent .po-material-hero h3{font-size:17px!important}
+  #mainContent input,#mainContent select,#mainContent textarea{font-size:13px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+
+
+/* ==========================================================
+   AIS TRACKER V6.1 — BRAND & TYPOGRAPHY CLARITY PATCH
+   Presentation-only. Keeps existing application logic/data.
+   ========================================================== */
+
+/* Consistent, legible type across the complete application. */
+html, body {
+  font-family: "Inter", "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif !important;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+#mainContent {
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+}
+#mainContent h1, #mainContent h2, #mainContent h3, #mainContent h4,
+#mainContent .section-title, #mainContent .card-title {
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.018em !important;
+  line-height: 1.3 !important;
+}
+#mainContent label, #mainContent .form-group label {
+  font-size: 12.5px !important;
+  font-weight: 750 !important;
+  color: #29465a !important;
+}
+#mainContent input, #mainContent select, #mainContent textarea,
+#mainContent button {
+  font-family: "Inter", "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
+  font-size: 13.5px;
+}
+#mainContent table th {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+}
+#mainContent table td {
+  font-size: 13.5px !important;
+  font-weight: 550;
+  letter-spacing: 0 !important;
+  line-height: 1.45 !important;
+}
+
+/* Fix the dashboard's merged Alumex brand lockup:
+   the global heading rule previously overrode white text on navy. */
+#dashboardTab .dashboard-merged-header .header-titles {
+  min-width: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+#dashboardTab .dashboard-merged-header .header-titles h1,
+#dashboardTab .dashboard-merged-header .header-titles h1 * {
+  color: #ffffff !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", sans-serif !important;
+  font-size: 21px !important;
+  font-weight: 850 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.015em !important;
+  text-shadow: 0 2px 8px rgba(0, 15, 25, .55) !important;
+}
+#dashboardTab .dashboard-merged-header .header-titles h1 .ais-brand-divider {
+  color: #69e0b2 !important;
+  padding: 0 3px !important;
+}
+#dashboardTab .dashboard-merged-header .header-titles p,
+#dashboardTab .dashboard-merged-header .header-titles p * {
+  color: #e8f5f4 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  font-family: "Inter", "Segoe UI", sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.45 !important;
+  text-shadow: 0 1px 5px rgba(0, 15, 25, .45) !important;
+}
+#dashboardTab .dashboard-merged-header .header-titles #userRoleBadge {
+  color: #ffffff !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+}
+#dashboardTab .dashboard-merged-header .header-logo-container {
+  gap: 14px !important;
+  min-width: 0 !important;
+}
+#dashboardTab .dashboard-merged-header .alumex-logo-frame {
+  flex: 0 0 78px !important;
+}
+
+/* Improve clarity on smaller desktop/tablet widths without clipping. */
+@media (max-width: 1200px) {
+  #dashboardTab .dashboard-merged-header .header-titles h1,
+  #dashboardTab .dashboard-merged-header .header-titles h1 * {
+    font-size: 18px !important;
+  }
+  #dashboardTab .dashboard-merged-header .header-titles p,
+  #dashboardTab .dashboard-merged-header .header-titles p * {
+    font-size: 11.5px !important;
+  }
+}
+@media (max-width: 900px) {
+  #dashboardTab .dashboard-merged-header .header-titles h1,
+  #dashboardTab .dashboard-merged-header .header-titles h1 * {
+    font-size: 17px !important;
+    white-space: normal !important;
+  }
+  #dashboardTab .dashboard-merged-header .header-titles p,
+  #dashboardTab .dashboard-merged-header .header-titles p * {
+    font-size: 11px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mainContent *, #mainContent *::before, #mainContent *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
