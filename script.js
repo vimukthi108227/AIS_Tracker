@@ -3122,7 +3122,7 @@ window.aisUndoLastAction = async function(tabId=''){
 };
 
 function aisInjectUndoButtons(){
-  const targets=['adminEntryTab','rejectTrackerTab','poManagementTab','shipmentTab','packingListTab','cardboardTab','historyTab','masterListTab'];
+  const targets=['adminEntryTab','teamProductionTab','rejectTrackerTab','poManagementTab','shipmentTab','packingListTab','cardboardTab','historyTab','masterListTab','publicStockTab','outsourceTab','exInSubTab','exPlantInSubTab','wipProfileSubTab','wipExtrusionSubTab','nextPlPlanningTab','ppCrateSubTab','ppContainerSubTab','ppCrateMasterSubTab','dailyPlanTab','smartDailyPlanTab'];
   targets.forEach(tabId=>{
     const tab=document.getElementById(tabId); if(!tab || tab.querySelector('.ais-undo-btn')) return;
     const card=tab.querySelector('.card'); if(!card) return;
@@ -6634,6 +6634,7 @@ window.undoLastCrateRename = async function() {
     }
 };
 
+// V5.3 stock correction: completion transfers exact PCS Box -> Crate; unmark reverses Crate -> Box.
 window.toggleManualCrate = async function(crateId, isChecked) {
     if (currentUserRole !== 'Admin') return showToast('Only Admin can mark crates as complete!', 'error');
     if (isAppBusy) return showToast('Another stock operation is in progress. Please try again.', 'warning');
@@ -6642,11 +6643,16 @@ window.toggleManualCrate = async function(crateId, isChecked) {
     const previous = globalManualCrates[stateKey] ? JSON.parse(JSON.stringify(globalManualCrates[stateKey])) : null;
     const changedCatalog = [];
 
-    const findCatalogItem = (line) => masterData.find(m =>
-        String(m.profile||'').trim() === String(line.profile||'').trim() &&
-        String(m.itemCode||'').trim() === String(line.itemCode||'').trim() &&
-        cleanLen(m.length) === cleanLen(line.length)
-    );
+    const findCatalogItem = (line) => {
+        const profile=String(line.profile||'').trim().toUpperCase();
+        const itemCode=String(line.itemCode||'').trim().toUpperCase();
+        const length=cleanLen(line.length);
+        return masterData.find(m =>
+            String(m.profile||'').trim().toUpperCase() === profile &&
+            String(m.itemCode||'').trim().toUpperCase() === itemCode &&
+            cleanLen(m.length) === length
+        );
+    };
 
     const updateCatalogStock = async (movement, direction) => {
         const cat = masterData.find(m => String(m.db_id) === String(movement.dbId));
@@ -6675,30 +6681,32 @@ window.toggleManualCrate = async function(crateId, isChecked) {
         if (direction === 'add-to-crate') {
             const qty = Math.max(0, Number(movement.qty)||0);
             if (qty <= 0) throw new Error(`Invalid crate quantity for ${movement.itemCode}.`);
-            // Manual completion: add the crate's recorded PCS directly to Crate Stage.
-            // Do not consume Box/Wrapping/Punching/Cutting stock here.
+            // Crate completion is a physical transfer: deduct the exact PCS from Box and add to Crate.
+            if (liveBox < qty) {
+                throw new Error(`${movement.profile} / ${movement.itemCode} / ${movement.length}: Box Stock is ${liveBox} PCS, but this crate requires ${qty} PCS. Add/verify Box Stock before marking complete.`);
+            }
             next = {
-                box_qty:liveBox,
+                box_qty:liveBox-qty,
                 wrap_qty:liveWrap,
                 punch_qty:livePunch,
                 cut_qty:liveCut,
                 crate_qty:liveCrate+qty
             };
-            movement.boxDeducted = 0;
+            movement.boxDeducted = qty;
             movement.wrapDeducted = 0;
             movement.punchDeducted = 0;
             movement.cutDeducted = 0;
             movement.crateAdded = qty;
         } else {
-            // Undo manual completion: return this crate's PCS from Crate Stage to Box Stage.
+            // Undo reverses the exact saved movement: Crate -> Box.
             if (liveCrate < deltaCrate) {
                 throw new Error(`${movement.profile} / ${movement.itemCode}: cannot unmark safely. Crate Stage has ${liveCrate} Pcs but ${deltaCrate} Pcs must be returned.`);
             }
             next = {
-                box_qty:liveBox+deltaCrate,
-                wrap_qty:liveWrap,
-                punch_qty:livePunch,
-                cut_qty:liveCut,
+                box_qty:liveBox+deltaBox,
+                wrap_qty:liveWrap+deltaWrap,
+                punch_qty:livePunch+deltaPunch,
+                cut_qty:liveCut+deltaCut,
                 crate_qty:liveCrate-deltaCrate
             };
         }
@@ -6722,18 +6730,10 @@ window.toggleManualCrate = async function(crateId, isChecked) {
             const crateLines = getPackingContainerRecords(activePackingMonth, activePackingContainer)
                 .filter(p => String(p.crateNo||'').trim() === String(crateId||'').trim());
 
-            // Allow an Admin to manually mark the displayed crate complete when the
-            // PL row lookup is unavailable/mismatched. This fallback records only
-            // the completion flag; it intentionally does not alter Master Catalog stock.
+            // Never save a completion flag without matching Packing List rows,
+            // because there would be no auditable PCS transfer to Master Catalog.
             if (!crateLines.length) {
-                globalManualCrates[stateKey] = {
-                    qty:0, month:activePackingMonth, container:activePackingContainer,
-                    crateNo:crateId, completedAt:new Date().toISOString(),
-                    stockMovements:[], manualOnly:true
-                };
-                if (!await window.saveManualCratesToDB()) throw new Error('Could not save manual crate completion.');
-                showToast(`Crate ${crateId} manually marked complete (stock was not changed).`, 'success');
-                renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
+                showToast(`Crate ${crateId}: matching Packing List rows were not found. Check the selected month/container and crate number; no completion or stock change was saved.`, 'warning');
                 return;
             }
 
@@ -6773,8 +6773,8 @@ window.toggleManualCrate = async function(crateId, isChecked) {
         }
 
         showToast(isChecked
-            ? `Crate ${crateId} completed. Box stock was used first; any shortage was taken from Wrapping and PCS added to Crate Stage.`
-            : `Crate ${crateId} unmarked. Its original Box/Wrapping quantities were restored and Crate Stage was reduced.`, 'success');
+            ? `Crate ${crateId} completed. ${globalManualCrates[stateKey]?.qty||0} PCS transferred from Box Stock to Crate Stock.`
+            : `Crate ${crateId} unmarked. The exact PCS were transferred back from Crate Stock to Box Stock.`, 'success');
         renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
     } catch (e) {
         console.error('Crate completion stock movement failed:',e);
@@ -7125,19 +7125,24 @@ function switchPackingListView(view, button){
   const main=document.getElementById('plMainContent');
   const balance=document.getElementById('plBalanceView');
   const stage=document.getElementById('plStageSummaryView');
+  const stock=document.getElementById('plStockSummaryView');
   const mainBtn=document.getElementById('plViewMainBtn');
   const balanceBtn=document.getElementById('plViewBalanceBtn');
   const stageBtn=document.getElementById('plViewStageSummaryBtn');
-  if(!main||!balance||!stage)return;
-  const showBalance=view==='balance',showStage=view==='stageSummary';
-  main.style.display=(showBalance||showStage)?'none':'block';
+  const stockBtn=document.getElementById('plViewStockSummaryBtn');
+  if(!main||!balance||!stage||!stock)return;
+  const showBalance=view==='balance',showStage=view==='stageSummary',showStock=view==='stockSummary';
+  main.style.display=(showBalance||showStage||showStock)?'none':'block';
   balance.style.display=showBalance?'block':'none';
   stage.style.display=showStage?'block':'none';
-  if(mainBtn)mainBtn.classList.toggle('active',!showBalance&&!showStage);
+  stock.style.display=showStock?'block':'none';
+  if(mainBtn)mainBtn.classList.toggle('active',!showBalance&&!showStage&&!showStock);
   if(balanceBtn)balanceBtn.classList.toggle('active',showBalance);
   if(stageBtn)stageBtn.classList.toggle('active',showStage);
+  if(stockBtn)stockBtn.classList.toggle('active',showStock);
   if(showBalance)renderCurrentPlShipmentBalanceTable();
   if(showStage)renderCurrentPlStageSummary();
+  if(showStock)renderCurrentPlStockSummary();
 }
 window.switchPackingListView=switchPackingListView;
 
@@ -7325,6 +7330,132 @@ function renderCurrentPlShipmentBalanceTable(){
     body.innerHTML='<tr><td colspan="11" class="pl-balance-empty">Could not calculate balances safely. Check Production Orders, Shipments, Master Catalog and browser console.</td></tr>';
   }
 }
+
+
+// ===== CURRENT PL + SHIPMENT + MASTER STOCK PROFILE SUMMARY =====
+let currentPlStockSummaryRows=[];
+function getCurrentPlStockSummaryData(){
+  const {active,rows}=getCurrentPlBalanceData();
+  const groups=new Map();
+  const makeKey=r=>[String(r.profile||'').trim().toUpperCase(),String(r.itemCode||'').trim().toUpperCase(),cleanLen(r.length)].join('||');
+  rows.forEach(r=>{
+    const key=makeKey(r);
+    const g=groups.get(key)||{profile:String(r.profile||'').trim(),itemCode:String(r.itemCode||'').trim(),length:cleanLen(r.length),poNumbers:new Set(),currentPlQty:0,shipmentBalance:0};
+    g.currentPlQty+=Math.max(0,Number(r.plQty)||0);
+    g.shipmentBalance+=Math.max(0,Number(r.shipmentBalance)||0);
+    if(r.poNumber)g.poNumbers.add(String(r.poNumber).trim());
+    groups.set(key,g);
+  });
+  const stageKeys=['cutQty','punchQty','wrapQty','boxQty','crateQty'];
+  const rowsOut=[...groups.values()].map(g=>{
+    const m=masterData.find(x=>String(x.profile||'').trim().toUpperCase()===g.profile.toUpperCase()
+      &&String(x.itemCode||'').trim().toUpperCase()===g.itemCode.toUpperCase()
+      &&cleanLen(x.length)===cleanLen(g.length));
+    const stock={
+      cut:Number(m?.cutQty)||0,
+      punch:Number(m?.punchQty)||0,
+      wrapping:Number(m?.wrapQty)||0,
+      box:Number(m?.boxQty)||0,
+      crate:Number(m?.crateQty)||0
+    };
+    const totalStock=stock.cut+stock.punch+stock.wrapping+stock.box+stock.crate;
+    return {...g,balanceAfterPl:g.shipmentBalance-g.currentPlQty,poList:[...g.poNumbers].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')||'-',
+      cutStock:stock.cut,punchStock:stock.punch,wrappingStock:stock.wrapping,boxStock:stock.box,crateStock:stock.crate,totalStock,
+      stockFound:!!m};
+  }).sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})
+    ||a.itemCode.localeCompare(b.itemCode,undefined,{numeric:true})||Number(a.length)-Number(b.length));
+  return {active,rows:rowsOut};
+}
+function populateCurrentPlStockSummaryFilters(rows){
+  const p=document.getElementById('plStockProfileFilter'),i=document.getElementById('plStockItemFilter');
+  const oldP=p?.value||'',oldI=i?.value||'';
+  const fill=(el,label,vals,old)=>{
+    if(!el)return;
+    const values=[...new Set(vals.map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    el.innerHTML=`<option value="">${label}</option>`+values.map(v=>`<option value="${currentPlBalanceEscape(v)}">${currentPlBalanceEscape(v)}</option>`).join('');
+    if(values.includes(old))el.value=old;
+  };
+  fill(p,'All Profiles',rows.map(r=>r.profile),oldP);
+  const profile=p?.value||'';
+  fill(i,'All Item Codes',rows.filter(r=>!profile||r.profile===profile).map(r=>r.itemCode),oldI);
+}
+function getCurrentPlStockSummaryVisibleRows(){
+  const {active,rows}=getCurrentPlStockSummaryData();
+  populateCurrentPlStockSummaryFilters(rows);
+  const profile=document.getElementById('plStockProfileFilter')?.value||'';
+  const item=document.getElementById('plStockItemFilter')?.value||'';
+  const search=(document.getElementById('plStockSearch')?.value||'').trim().toLowerCase();
+  const filtered=rows.filter(r=>(!profile||r.profile===profile)&&(!item||r.itemCode===item)
+    &&(!search||[r.profile,r.itemCode,r.length,r.poList].join(' ').toLowerCase().includes(search)));
+  return {active,rows:filtered};
+}
+function renderCurrentPlStockSummary(){
+  const body=document.getElementById('plStockSummaryBody');if(!body)return;
+  try{
+    const {active,rows}=getCurrentPlStockSummaryVisibleRows();
+    currentPlStockSummaryRows=rows;
+    const fmt=n=>Number(n||0).toLocaleString();
+    const total=rows.reduce((a,r)=>{
+      a.pl+=r.currentPlQty;a.ship+=r.shipmentBalance;a.after+=r.balanceAfterPl;a.cut+=r.cutStock;a.punch+=r.punchStock;
+      a.wrap+=r.wrappingStock;a.box+=r.boxStock;a.crate+=r.crateStock;a.stock+=r.totalStock;return a;
+    },{pl:0,ship:0,after:0,cut:0,punch:0,wrap:0,box:0,crate:0,stock:0});
+    const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+    set('plStockKpiCurrentPl',`${fmt(total.pl)} PCS`);
+    set('plStockKpiShipment',`${fmt(total.ship)} PCS`);
+    set('plStockKpiAvailable',`${fmt(total.stock)} PCS`);
+    set('plStockKpiLines',`${rows.length} lines`);
+    const subtitle=document.getElementById('plStockSummarySubtitle');
+    if(subtitle)subtitle.textContent=`Active Packing List: ${active.month} • ${active.container}. Stock is read from the matching Master Catalog profile / item / length row.`;
+    const status=document.getElementById('plStockSummaryStatus');
+    const missing=rows.filter(r=>!r.stockFound).length;
+    if(status)status.textContent=`${rows.length} profile / item / length lines • ${fmt(total.pl)} current PL PCS • ${fmt(total.ship)} pending shipment PCS • ${missing} line(s) without an exact Master Catalog match.`;
+    body.innerHTML=rows.length?rows.map(r=>`<tr class="${r.totalStock<r.currentPlQty?'pl-stock-shortage':''}">
+      <td><b>${currentPlBalanceEscape(r.profile)}</b></td>
+      <td class="pl-bal-item"><b>${currentPlBalanceEscape(r.itemCode)}</b></td>
+      <td>${fmt(r.length)}</td><td>${currentPlBalanceEscape(r.poList)}</td>
+      <td class="pl-stock-current">${fmt(r.currentPlQty)}</td>
+      <td class="pl-stock-shipment">${fmt(r.shipmentBalance)}</td><td class="pl-stock-after">${fmt(r.balanceAfterPl)}</td>
+      <td>${fmt(r.cutStock)}</td><td>${fmt(r.punchStock)}</td><td>${fmt(r.wrappingStock)}</td>
+      <td>${fmt(r.boxStock)}</td><td>${fmt(r.crateStock)}</td>
+      <td class="pl-stock-total"><b>${fmt(r.totalStock)}</b>${r.stockFound?'':' <span title="No exact Master Catalog match">⚠</span>'}</td>
+    </tr>`).join(''):'<tr><td colspan="13" class="pl-balance-empty">No Current PL / Shipment / Stock lines match these filters.</td></tr>';
+    const foot=document.getElementById('plStockSummaryFoot');
+    if(foot)foot.innerHTML=rows.length?`<tr><th colspan="4">TOTAL — FILTERED PROFILE / ITEM / LENGTH LINES</th><th>${fmt(total.pl)}</th><th>${fmt(total.ship)}</th><th>${fmt(total.after)}</th><th>${fmt(total.cut)}</th><th>${fmt(total.punch)}</th><th>${fmt(total.wrap)}</th><th>${fmt(total.box)}</th><th>${fmt(total.crate)}</th><th>${fmt(total.stock)}</th></tr>`:'';
+  }catch(e){
+    console.error('Current PL stock summary failed:',e);
+    body.innerHTML='<tr><td colspan="13" class="pl-balance-empty">Could not calculate this summary. Check active Packing List, Production Orders, Shipment Tracker and Master Catalog.</td></tr>';
+  }
+}
+window.renderCurrentPlStockSummary=renderCurrentPlStockSummary;
+window.exportCurrentPlStockSummaryExcel=function(){
+  if(typeof XLSX==='undefined')return showToast('Excel export library is not available.','error');
+  try{
+    renderCurrentPlStockSummary();
+    const table=document.getElementById('plStockSummaryTable');if(!table)return;
+    const {active}=getCurrentPlStockSummaryVisibleRows();
+    const wb=XLSX.utils.table_to_book(table,{sheet:'PL Shipment Stock'});
+    XLSX.writeFile(wb,`AIS_Current_PL_Shipment_Stock_${String(active.month).replace(/\s+/g,'_')}_${String(active.container).replace(/\s+/g,'_')}.xlsx`);
+  }catch(e){console.error(e);showToast('Could not export Current PL / Shipment / Stock summary.','error');}
+};
+window.printCurrentPlStockSummary=function(){
+  renderCurrentPlStockSummary();
+  const table=document.getElementById('plStockSummaryTable');if(!table)return;
+  const {active}=getCurrentPlStockSummaryVisibleRows();
+  const win=window.open('','_blank');if(!win)return showToast('Allow pop-ups to print this table.','warning');
+  win.document.write(`<html><head><title>AIS Current PL Shipment Stock Summary</title><style>
+  @page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;padding:10px;color:#173b55}
+  h2{margin:0 0 5px;color:#075d70;font-size:18px}p{font-size:11px;color:#52697b}
+  table{width:100%;border-collapse:collapse;font-size:8px;margin-top:14px}
+  th,td{border:1px solid #cbd5e1;padding:5px 4px;text-align:right}
+  th{background:#0f5365!important;color:#fff!important;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  td:first-child,td:nth-child(2),td:nth-child(4){text-align:left}
+  tfoot th{background:#e8f5f3!important;color:#075d70!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr{break-inside:avoid}@media print{body{padding:0}}</style></head><body>
+  <h2>AIS Tracker — Current PL / Shipment Balance / Stock Summary</h2>
+  <p>${currentPlBalanceEscape(active.month)} • ${currentPlBalanceEscape(active.container)} • Stock quantities from Master Catalog</p>
+  ${table.outerHTML}<script>window.onload=()=>window.print()<\/script></body></html>`);
+  win.document.close();
+};
 
 let currentPlBalanceVisibleRows=[];
 let currentPlShipmentDetailContext=null;
@@ -13291,10 +13422,187 @@ function renderOutsourceTables(){
       <td>${outsourceEsc(r.txn_date)}</td><td>${outsourceEsc(r.gate_pass_no)}</td><td>${outsourceEsc(r.outsource_location)}</td>
       <td>${outsourceEsc(r.profile)}</td><td>${outsourceEsc(r.item_code)}</td><td>${Number(r.length_mm).toLocaleString()}</td>
       <td style="font-weight:900">${Number(r.qty_pcs).toLocaleString()}</td><td class="outsource-kg-cell">${fmt(getOutsourceRecordWeight(r))}</td><td>${outsourceEsc(r.note||'')}</td>
-      ${id==='outsourceInBody'?`<td>${currentUserRole==='Admin'?`<button type="button" class="btn btn-danger outsource-delete-btn" onclick="deleteOutsourceInRecord('${String(r.id).replace(/'/g,'')}')" title="Delete mistaken IN record"><i class="fa-solid fa-trash"></i> Delete</button>`:'<span class="ais-readonly-pill"><i class="fa-solid fa-lock"></i> View only</span>'}</td>`:''}
-    </tr>`).join(''):`<tr><td colspan="${id==='outsourceInBody'?10:9}">No ${id==='outsourceOutBody'?'OUT':'IN'} records.</td></tr>`;
+      <td>${currentUserRole==='Admin'?`<button type="button" class="btn btn-danger outsource-delete-btn" onclick="${id==='outsourceOutBody'?'deleteOutsourceOutRecord':'deleteOutsourceInRecord'}('${String(r.id).replace(/'/g,'')}')" title="Delete incorrect ${id==='outsourceOutBody'?'OUT':'IN'} record"><i class="fa-solid fa-trash"></i> Delete</button>`:'<span class="ais-readonly-pill"><i class="fa-solid fa-lock"></i> View only</span>'}</td>
+    </tr>`).join(''):`<tr><td colspan="10">No ${id==='outsourceOutBody'?'OUT':'IN'} records.</td></tr>`;
     const foot=document.getElementById(footId);
-    if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${qtySum(list).toLocaleString()} PCS</th><th>${fmt(weightSum(list))} KG</th><th></th>${id==='outsourceInBody'?'<th></th>':''}</tr>`:'';
+    if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${qtySum(list).toLocaleString()} PCS</th><th>${fmt(weightSum(list))} KG</th><th></th><th></th></tr>`:'';
   };
   renderTx(out,'outsourceOutBody','outsourceOutFoot');renderTx(ins,'outsourceInBody','outsourceInFoot');
 }
+
+
+
+/* ===== V5.1 SAFE UNDO + OUTSOURCE CORRECTION =====
+   Uses the existing AIS in-session Undo stack. No schema migration is required. */
+(function(){
+  const v5RefreshOutsource = async () => {
+    await loadOutsourceRecords();
+    renderOutsourceTables();
+  };
+  const v5RestoreOutsourceRecord = async (snapshot) => {
+    const row={...snapshot}; delete row.id; delete row.created_at;
+    const {error}=await supabaseClient.from('outsource_records').insert([row]);
+    if(error) throw error;
+    await v5RefreshOutsource();
+  };
+
+  // Undo a just-saved OUT/IN transaction, using the exact inserted row id.
+  const originalSaveOutsourceRecord=window.saveOutsourceRecord;
+  if(typeof originalSaveOutsourceRecord==='function'){
+    window.saveOutsourceRecord=async function(){
+      const before=new Set((outsourceRecords||[]).map(r=>String(r.id)));
+      await originalSaveOutsourceRecord.apply(this,arguments);
+      const saved=(outsourceRecords||[]).find(r=>!before.has(String(r.id)));
+      if(saved){
+        const snap={...saved};
+        aisRegisterUndo(`Outsource ${snap.direction} • Gate Pass ${snap.gate_pass_no} • ${snap.profile} / ${snap.item_code} • ${snap.qty_pcs} PCS`,async()=>{
+          const {data,error}=await supabaseClient.from('outsource_records').delete().eq('id',snap.id).select('id');
+          if(error) throw error;
+          if(!data?.length) throw new Error('Saved outsource row was not found for Undo.');
+          await v5RefreshOutsource();
+        },'outsourceTab');
+      }
+    };
+  }
+
+  // Keep the existing IN-delete behavior and add a one-step restore action.
+  const originalDeleteOutsourceInRecord=window.deleteOutsourceInRecord;
+  if(typeof originalDeleteOutsourceInRecord==='function'){
+    window.deleteOutsourceInRecord=async function(recordId){
+      const snapshot=(outsourceRecords||[]).find(r=>String(r.id)===String(recordId));
+      if(!snapshot) return originalDeleteOutsourceInRecord.apply(this,arguments);
+      await originalDeleteOutsourceInRecord.apply(this,arguments);
+      const stillExists=(outsourceRecords||[]).some(r=>String(r.id)===String(recordId));
+      if(!stillExists){
+        const snap={...snapshot};
+        aisRegisterUndo(`Restore deleted Outsource IN • Gate Pass ${snap.gate_pass_no} • ${snap.profile} • ${snap.qty_pcs} PCS`,async()=>{
+          await v5RestoreOutsourceRecord(snap);
+        },'outsourceTab');
+      }
+    };
+  }
+
+  // OUT deletion is allowed only if the remaining OUT still covers all recorded IN.
+  window.deleteOutsourceOutRecord=async function(recordId){
+    if(currentUserRole!=='Admin'){showToast('Only Admin can delete outsource OUT records.','error');return;}
+    const record=(outsourceRecords||[]).find(r=>String(r.id)===String(recordId));
+    if(!record||String(record.direction).toUpperCase()!=='OUT'){
+      showToast('Only an existing OUT transaction can be deleted here.','error');return;
+    }
+    const same=(r)=>String(r.profile).trim()===String(record.profile).trim()
+      &&String(r.item_code).trim().toLowerCase()===String(record.item_code).trim().toLowerCase()
+      &&cleanLen(r.length_mm)===cleanLen(record.length_mm);
+    const outTotal=(outsourceRecords||[]).filter(r=>String(r.direction).toUpperCase()==='OUT'&&same(r))
+      .reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+    const inTotal=(outsourceRecords||[]).filter(r=>String(r.direction).toUpperCase()==='IN'&&same(r))
+      .reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+    const remainingOut=outTotal-(Number(record.qty_pcs)||0);
+    if(remainingOut<inTotal){
+      showToast(`Cannot delete this OUT record: ${inTotal.toLocaleString()} PCS has already been received IN, but only ${remainingOut.toLocaleString()} PCS OUT would remain. Delete/correct the related IN record first.`,'error');
+      return;
+    }
+    const label=`Gate Pass ${record.gate_pass_no} • ${record.outsource_location} • Profile ${record.profile} • ${record.item_code} • ${Number(record.length_mm).toLocaleString()} mm • ${Number(record.qty_pcs).toLocaleString()} PCS`;
+    if(!confirm(`Delete this OUT transaction?\n\n${label}\n\nThis reduces the quantity currently shown as being outside. You can restore it using Undo.`))return;
+    try{
+      const {data,error}=await supabaseClient.from('outsource_records').delete().eq('id',record.id).select('id');
+      if(error)throw error;
+      if(!data?.some(x=>String(x.id)===String(record.id)))throw new Error('No row was deleted. Check Supabase DELETE permissions.');
+      const snap={...record};
+      outsourceRecords=outsourceRecords.filter(r=>String(r.id)!==String(record.id));
+      renderOutsourceTables();
+      aisRegisterUndo(`Restore deleted Outsource OUT • Gate Pass ${snap.gate_pass_no} • ${snap.profile} • ${snap.qty_pcs} PCS`,async()=>{
+        await v5RestoreOutsourceRecord(snap);
+      },'outsourceTab');
+      showToast(`OUT record deleted. ${Number(record.qty_pcs).toLocaleString()} PCS removed from the outside balance. Use Undo to restore it.`,'success');
+    }catch(e){
+      console.error('Outsource OUT delete failed',e);
+      showToast(`Could not delete OUT record: ${e?.message||e}`,'error');
+    }
+  };
+
+  // Plant Extrusion IN: register a reversible save/edit operation.
+  const originalSavePlantIn=window.savePlantExtrusionIn;
+  if(typeof originalSavePlantIn==='function'){
+    window.savePlantExtrusionIn=async function(){
+      const editId=document.getElementById('exPlantInEditId')?.value||'';
+      const previous=editId?(extrusionStockMovements||[]).find(m=>String(m.id)===String(editId)):null;
+      const previousSnapshot=previous?{...previous}:null;
+      const beforeIds=new Set((extrusionStockMovements||[]).map(m=>String(m.id)));
+      await originalSavePlantIn.apply(this,arguments);
+      const after=extrusionStockMovements||[];
+      const inserted=after.find(m=>!beforeIds.has(String(m.id)));
+      if(inserted){
+        const id=inserted.id;
+        aisRegisterUndo(`Plant Extrusion IN • ${inserted.profile} / ${inserted.extrusion_length} • ${inserted.qty_change} PCS`,async()=>{
+          const {data,error}=await supabaseClient.from('extrusion_stock_movements').delete().eq('id',id).select('id');
+          if(error)throw error;if(!data?.length)throw new Error('Plant IN movement not found.');
+          await loadExtrusionStockMovements();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();
+        },'exPlantInSubTab');
+      }else if(editId&&previousSnapshot){
+        const afterEdit=after.find(m=>String(m.id)===String(editId));
+        if(afterEdit){
+          const old={movement_date:previousSnapshot.movement_date,profile:previousSnapshot.profile,extrusion_length:previousSnapshot.extrusion_length,movement_type:previousSnapshot.movement_type,qty_change:previousSnapshot.qty_change,trolley_no:previousSnapshot.trolley_no,note:previousSnapshot.note};
+          aisRegisterUndo(`Edit Plant Extrusion IN • ${previousSnapshot.profile} / ${previousSnapshot.extrusion_length}`,async()=>{
+            const {error}=await supabaseClient.from('extrusion_stock_movements').update(old).eq('id',editId);
+            if(error)throw error;await loadExtrusionStockMovements();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();
+          },'exPlantInSubTab');
+        }
+      }
+    };
+  }
+
+  // Profile WIP: restore the exact previous stock-stage quantity and remove its WIP log.
+  const originalSaveWipProfile=window.saveWipProfileEntry;
+  if(typeof originalSaveWipProfile==='function'){
+    window.saveWipProfileEntry=async function(){
+      const cat=validateWipProfileMatch();
+      const stage=document.getElementById('wipProfileStage')?.value||'';
+      const beforeQty=cat?Number(({cut_qty:cat.cutQty,punch_qty:cat.punchQty,wrap_qty:cat.wrapQty,box_qty:cat.boxQty,crate_qty:cat.crateQty})[stage])||0:0;
+      const beforeIds=new Set((aisWipEntries||[]).map(r=>String(r.id)));
+      await originalSaveWipProfile.apply(this,arguments);
+      const entry=(aisWipEntries||[]).find(r=>!beforeIds.has(String(r.id))&&r.wip_type==='PROFILE');
+      if(entry&&cat?.db_id){
+        const id=entry.id,catId=cat.db_id,stageField=stage;
+        aisRegisterUndo(`Profile WIP • ${entry.profile} / ${entry.item_code} • ${entry.qty} PCS`,async()=>{
+          const {error:logError}=await supabaseClient.from('ais_wip_entries').delete().eq('id',id);
+          if(logError)throw logError;
+          const values={};values[stageField]=beforeQty;
+          const {error:stockError}=await supabaseClient.from('master_catalog').update(values).eq('id',catId);
+          if(stockError)throw stockError;
+          if(stageField==='cut_qty')cat.cutQty=beforeQty;else if(stageField==='punch_qty')cat.punchQty=beforeQty;else if(stageField==='wrap_qty')cat.wrapQty=beforeQty;else if(stageField==='box_qty')cat.boxQty=beforeQty;else if(stageField==='crate_qty')cat.crateQty=beforeQty;
+          aisWipEntries=aisWipEntries.filter(r=>String(r.id)!==String(id));
+          renderWipTables();renderProfileSummaryTable();renderBalanceWorkTable();
+        },'wipProfileSubTab');
+      }
+    };
+  }
+
+  // Extrusion WIP: reverse both the WIP history row and matching stock IN movement.
+  const originalSaveWipExtrusion=window.saveWipExtrusionEntry;
+  if(typeof originalSaveWipExtrusion==='function'){
+    window.saveWipExtrusionEntry=async function(){
+      const beforeLogIds=new Set((aisWipEntries||[]).map(r=>String(r.id)));
+      const beforeMoveIds=new Set((extrusionStockMovements||[]).map(r=>String(r.id)));
+      await originalSaveWipExtrusion.apply(this,arguments);
+      const entry=(aisWipEntries||[]).find(r=>!beforeLogIds.has(String(r.id))&&r.wip_type==='EXTRUSION');
+      const movement=(extrusionStockMovements||[]).find(r=>!beforeMoveIds.has(String(r.id))&&String(r.note||'').startsWith('WIP'));
+      if(entry&&movement){
+        const logId=entry.id,moveId=movement.id;
+        aisRegisterUndo(`Extrusion WIP • ${entry.profile} / ${entry.profile_length} • ${entry.qty} PCS`,async()=>{
+          const {error:moveError}=await supabaseClient.from('extrusion_stock_movements').delete().eq('id',moveId);
+          if(moveError)throw moveError;
+          const {error:logError}=await supabaseClient.from('ais_wip_entries').delete().eq('id',logId);
+          if(logError)throw logError;
+          extrusionStockMovements=extrusionStockMovements.filter(m=>String(m.id)!==String(moveId));
+          aisWipEntries=aisWipEntries.filter(r=>String(r.id)!==String(logId));
+          renderWipTables();populateExtrusionFilters();renderExtrusionStockTable();renderExtrusionStockMovementHistory();renderExtrusionPoTable();renderCurrentPlExtrusionRequirement(false);
+        },'wipExtrusionSubTab');
+      }
+    };
+  }
+
+  // Refresh injected buttons after all tab panels are present.
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>aisInjectUndoButtons());
+  else setTimeout(()=>aisInjectUndoButtons(),0);
+})();
+

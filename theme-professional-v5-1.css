@@ -1,0 +1,39 @@
+/* AIS TRACKER V5.1 — consistent production-grade tables, forms and action controls */
+:root{--v51-navy:#123b57;--v51-teal:#087f78;--v51-mint:#16a477;--v51-ink:#18364b;--v51-line:#d3e1e9}
+body,#mainContent,button,input,select,textarea,table{font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif!important;-webkit-font-smoothing:antialiased}
+body{color:var(--v51-ink)!important;font-size:14px!important}
+#mainContent h1,#mainContent h2,#mainContent h3,#mainContent h4{color:var(--v51-navy)!important;font-weight:800!important;letter-spacing:-.02em}
+#mainContent .card{background:#fff!important;border:1px solid var(--v51-line)!important;border-radius:16px!important;box-shadow:0 8px 24px rgba(17,55,78,.075)!important}
+#mainContent input,#mainContent select,#mainContent textarea{border:1px solid #c8d8e2!important;border-radius:10px!important;color:#18364b!important;background:#fff!important;font-weight:600!important}
+#mainContent input:focus,#mainContent select:focus,#mainContent textarea:focus{border-color:#0b9184!important;box-shadow:0 0 0 3px rgba(11,145,132,.14)!important;outline:none!important}
+#mainContent table thead th{background:linear-gradient(110deg,#123b57,#087f78)!important;color:#fff!important;font-weight:800!important;letter-spacing:.02em!important}
+#mainContent table tbody tr:nth-child(even) td{background:#f3f8fa!important}
+#mainContent table tbody tr:hover td{background:#eaf7f4!important}
+#mainContent table tfoot td,#mainContent table tfoot th{background:#e6f5f1!important;color:#105c56!important;font-weight:850!important}
+#mainContent .btn-primary,#mainContent .btn-success{background:linear-gradient(135deg,#123b57,#087f78)!important;border:0!important;color:#fff!important}
+#mainContent .btn-danger{background:#b93848!important;color:#fff!important;border:0!important}
+#mainContent button{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important}
+#mainContent button:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.ais-undo-btn{background:linear-gradient(120deg,#123b57,#087f78)!important;color:#fff!important;border:1px solid #0b6e70!important;border-radius:10px!important;padding:8px 12px!important;font-size:11.5px!important;font-weight:850!important;box-shadow:0 5px 14px rgba(8,88,91,.16)!important}
+.ais-undo-btn:disabled{background:#e9eff3!important;color:#8293a0!important;border-color:#d7e1e8!important;box-shadow:none!important;transform:none!important;cursor:not-allowed!important}
+.outsource-delete-btn{font-size:11px!important;padding:6px 9px!important;border-radius:8px!important;white-space:nowrap}
+#outsourceTab .outsource-delete-btn{background:#b93848!important;color:#fff!important;border:0!important}
+#outsourceTab .outsource-delete-btn:hover{background:#982b3a!important}
+#outsourceTab .card h3{color:#123b57!important;font-weight:850!important}
+#outsourceTab .outsource-kg-out,#outsourceTab .outsource-kg-in,#outsourceTab .outsource-balance-kg{font-variant-numeric:tabular-nums;font-weight:750!important}
+@media(max-width:760px){.ais-undo-btn{max-width:100%;white-space:normal}#outsourceTab .table-container{overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* V5.2 — Current PL / Shipment / Stock summary */
+#plStockSummaryView .pl-stock-summary-kpis>div{border-left:4px solid #0b8d7f!important;background:linear-gradient(145deg,#fff,#effaf7)!important}
+#plStockSummaryView .pl-stock-summary-kpis>div:nth-child(2){border-left-color:#d49a28!important}
+#plStockSummaryView .pl-stock-summary-kpis>div:nth-child(3){border-left-color:#27845a!important}
+#plStockSummaryView .pl-stock-summary-kpis strong{font-size:19px!important;color:#123b57!important;font-variant-numeric:tabular-nums}
+#plStockSummaryView table{min-width:1250px}
+#plStockSummaryView .pl-stock-current{font-weight:900;color:#087f78}
+#plStockSummaryView .pl-stock-shipment{font-weight:850;color:#a66b12}
+#plStockSummaryView .pl-stock-after{font-weight:850;color:#234c68}
+#plStockSummaryView .pl-stock-total{font-weight:900;color:#08704f;background:#e9f8f1}
+#plStockSummaryView .pl-stock-shortage .pl-stock-total{color:#b42335;background:#fff0f1}
+#plStockSummaryView .pl-stock-summary-filters{grid-template-columns:repeat(3,minmax(180px,1fr))}
+@media(max-width:760px){#plStockSummaryView .pl-stock-summary-filters{grid-template-columns:1fr}}
