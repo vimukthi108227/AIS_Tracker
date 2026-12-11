@@ -6635,170 +6635,259 @@ window.undoLastCrateRename = async function() {
 };
 
 // V5.3 stock correction: completion transfers exact PCS Box -> Crate; unmark reverses Crate -> Box.
+
+// V6.2: auditable Box -> Crate transfer for manual Packing List completion.
+// Handles duplicate Master Catalog rows for the same Profile / Item / Length,
+// stores row-level movements, and reverses the exact rows on uncheck.
 window.toggleManualCrate = async function(crateId, isChecked) {
     if (currentUserRole !== 'Admin') return showToast('Only Admin can mark crates as complete!', 'error');
     if (isAppBusy) return showToast('Another stock operation is in progress. Please try again.', 'warning');
     isAppBusy = true;
-    const stateKey = manualCrateKey(crateId, activePackingContainer, activePackingMonth);
-    const previous = globalManualCrates[stateKey] ? JSON.parse(JSON.stringify(globalManualCrates[stateKey])) : null;
-    const changedCatalog = [];
 
-    const findCatalogItem = (line) => {
-        const profile=String(line.profile||'').trim().toUpperCase();
-        const itemCode=String(line.itemCode||'').trim().toUpperCase();
-        const length=cleanLen(line.length);
-        return masterData.find(m =>
-            String(m.profile||'').trim().toUpperCase() === profile &&
-            String(m.itemCode||'').trim().toUpperCase() === itemCode &&
-            cleanLen(m.length) === length
-        );
+    const stateKey = manualCrateKey(crateId, activePackingContainer, activePackingMonth);
+    const previous = globalManualCrates[stateKey]
+        ? JSON.parse(JSON.stringify(globalManualCrates[stateKey])) : null;
+    const changedRows = [];
+
+    const normalizeKey = value => String(value || '').trim().toUpperCase();
+    const findCatalogItem = line => masterData.find(m =>
+        normalizeKey(m.profile) === normalizeKey(line.profile) &&
+        normalizeKey(m.itemCode) === normalizeKey(line.itemCode) &&
+        cleanLen(m.length) === cleanLen(line.length)
+    );
+
+    const refreshAggregateCatalog = cat => {
+        if (!cat || !Array.isArray(cat.dbRows)) return;
+        const sum = key => cat.dbRows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+        cat.cutQty = sum('cutQty');
+        cat.punchQty = sum('punchQty');
+        cat.wrapQty = sum('wrapQty');
+        cat.boxQty = sum('boxQty');
+        cat.crateQty = sum('crateQty');
     };
 
-    const updateCatalogStock = async (movement, direction) => {
-        const cat = masterData.find(m => String(m.db_id) === String(movement.dbId));
-        if (!cat || !cat.db_id) throw new Error(`Master Catalog item missing for ${movement.profile} / ${movement.itemCode} / ${movement.length}.`);
-        const deltaBox = Number(movement.boxDeducted)||0;
-        const deltaWrap = Number(movement.wrapDeducted)||0;
-        const deltaPunch = Number(movement.punchDeducted)||0;
-        const deltaCut = Number(movement.cutDeducted)||0;
-        const deltaCrate = Number(movement.crateAdded)||0;
-
-        // Re-read all relevant stage quantities from Supabase before changing stock.
-        const {data:live,error:readError} = await supabaseClient
+    const getLiveRows = async cat => {
+        const ids = Array.isArray(cat.db_ids) && cat.db_ids.length
+            ? cat.db_ids.filter(Boolean) : [cat.db_id].filter(Boolean);
+        if (!ids.length) throw new Error(`Master Catalog database link missing for ${cat.profile} / ${cat.itemCode} / ${cat.length}.`);
+        const {data, error} = await supabaseClient
             .from('master_catalog')
-            .select('id,box_qty,wrap_qty,punch_qty,cut_qty,crate_qty')
-            .eq('id', cat.db_id)
-            .maybeSingle();
-        if (readError) throw new Error(`Could not verify live stock for ${movement.itemCode}: ${readError.message}`);
-        if (!live) throw new Error(`Master Catalog record not found for ${movement.itemCode}.`);
+            .select('id,box_qty,crate_qty')
+            .in('id', ids);
+        if (error) throw new Error(`Could not verify live stock for ${cat.itemCode}: ${error.message}`);
+        if (!data || !data.length) throw new Error(`Master Catalog rows not found for ${cat.itemCode}.`);
+        return data.slice().sort((a,b) => String(a.id).localeCompare(String(b.id), undefined, {numeric:true}));
+    };
 
-        const liveBox = Math.max(0, Number(live.box_qty)||0);
-        const liveWrap = Math.max(0, Number(live.wrap_qty)||0);
-        const livePunch = Math.max(0, Number(live.punch_qty)||0);
-        const liveCut = Math.max(0, Number(live.cut_qty)||0);
-        const liveCrate = Math.max(0, Number(live.crate_qty)||0);
-        let next;
-        if (direction === 'add-to-crate') {
-            const qty = Math.max(0, Number(movement.qty)||0);
-            if (qty <= 0) throw new Error(`Invalid crate quantity for ${movement.itemCode}.`);
-            // Crate completion is a physical transfer: deduct the exact PCS from Box and add to Crate.
-            if (liveBox < qty) {
-                throw new Error(`${movement.profile} / ${movement.itemCode} / ${movement.length}: Box Stock is ${liveBox} PCS, but this crate requires ${qty} PCS. Add/verify Box Stock before marking complete.`);
-            }
-            next = {
-                box_qty:liveBox-qty,
-                wrap_qty:liveWrap,
-                punch_qty:livePunch,
-                cut_qty:liveCut,
-                crate_qty:liveCrate+qty
-            };
-            movement.boxDeducted = qty;
-            movement.wrapDeducted = 0;
-            movement.punchDeducted = 0;
-            movement.cutDeducted = 0;
-            movement.crateAdded = qty;
-        } else {
-            // Undo reverses the exact saved movement: Crate -> Box.
-            if (liveCrate < deltaCrate) {
-                throw new Error(`${movement.profile} / ${movement.itemCode}: cannot unmark safely. Crate Stage has ${liveCrate} Pcs but ${deltaCrate} Pcs must be returned.`);
-            }
-            next = {
-                box_qty:liveBox+deltaBox,
-                wrap_qty:liveWrap+deltaWrap,
-                punch_qty:livePunch+deltaPunch,
-                cut_qty:liveCut+deltaCut,
-                crate_qty:liveCrate-deltaCrate
-            };
+    const writeRow = async (cat, liveRow, nextBox, nextCrate) => {
+        const before = {
+            boxQty: Math.max(0, Number(liveRow.box_qty) || 0),
+            crateQty: Math.max(0, Number(liveRow.crate_qty) || 0)
+        };
+        const {error} = await supabaseClient.from('master_catalog')
+            .update({box_qty:nextBox, crate_qty:nextCrate})
+            .eq('id', liveRow.id);
+        if (error) throw new Error(`Stock update failed for ${cat.itemCode} (${liveRow.id}): ${error.message}`);
+        const change = {dbId:liveRow.id, before, after:{boxQty:nextBox,crateQty:nextCrate}};
+        changedRows.push(change);
+
+        const dbRow = (cat.dbRows || []).find(r => String(r.id) === String(liveRow.id));
+        if (dbRow) {
+            dbRow.boxQty = nextBox;
+            dbRow.crateQty = nextCrate;
+        }
+        refreshAggregateCatalog(cat);
+        return change;
+    };
+
+    const transferIntoCrate = async (cat, qty) => {
+        const rows = await getLiveRows(cat);
+        const totalBox = rows.reduce((sum,row) => sum + Math.max(0, Number(row.box_qty)||0), 0);
+        if (totalBox < qty) {
+            throw new Error(
+                `${cat.profile} / ${cat.itemCode} / ${cat.length}: Box Stock has ${totalBox.toLocaleString()} PCS, ` +
+                `but this crate requires ${qty.toLocaleString()} PCS. No stock was changed. Complete/verify Box Stage first.`
+            );
         }
 
-        const {error:writeError} = await supabaseClient.from('master_catalog').update(next).eq('id',cat.db_id);
-        if (writeError) throw new Error(`Stock update failed for ${movement.itemCode}: ${writeError.message}`);
-        changedCatalog.push({
-            cat,
-            before:{boxQty:liveBox,wrapQty:liveWrap,punchQty:livePunch,cutQty:liveCut,crateQty:liveCrate},
-            after:{boxQty:next.box_qty,wrapQty:next.wrap_qty,punchQty:next.punch_qty,cutQty:next.cut_qty,crateQty:next.crate_qty}
-        });
-        Object.assign(cat,{
-            boxQty:next.box_qty,wrapQty:next.wrap_qty,punchQty:next.punch_qty,
-            cutQty:next.cut_qty,crateQty:next.crate_qty
-        });
+        let remaining = qty;
+        const rowTransfers = [];
+        for (const row of rows) {
+            if (remaining <= 0) break;
+            const available = Math.max(0, Number(row.box_qty)||0);
+            const moveQty = Math.min(available, remaining);
+            if (moveQty <= 0) continue;
+            await writeRow(cat, row, available - moveQty, (Number(row.crate_qty)||0) + moveQty);
+            rowTransfers.push({
+                dbId:row.id,
+                boxDeducted:moveQty,
+                crateAdded:moveQty
+            });
+            remaining -= moveQty;
+        }
+        if (remaining > 0) throw new Error(`Could not allocate ${remaining} PCS from Box Stock for ${cat.itemCode}.`);
+        return rowTransfers;
+    };
+
+    const reverseMovement = async movement => {
+        const cat = masterData.find(m =>
+            (Array.isArray(m.db_ids) && m.db_ids.some(id => String(id) === String(movement.dbId))) ||
+            String(m.db_id) === String(movement.dbId) ||
+            (normalizeKey(m.profile) === normalizeKey(movement.profile) &&
+             normalizeKey(m.itemCode) === normalizeKey(movement.itemCode) &&
+             cleanLen(m.length) === cleanLen(movement.length))
+        );
+        if (!cat) throw new Error(`Master Catalog match missing while reversing ${movement.profile} / ${movement.itemCode} / ${movement.length}.`);
+
+        // V6.2 movements store each underlying catalog row. Older saved movements
+        // are still supported through their original single dbId / qty fields.
+        const rowMoves = Array.isArray(movement.rowTransfers) && movement.rowTransfers.length
+            ? movement.rowTransfers
+            : [{
+                dbId:movement.dbId,
+                boxDeducted:Number(movement.boxDeducted)||Number(movement.qty)||0,
+                crateAdded:Number(movement.crateAdded)||Number(movement.qty)||0
+            }];
+
+        for (const rowMove of rowMoves) {
+            const {data:live,error} = await supabaseClient.from('master_catalog')
+                .select('id,box_qty,crate_qty')
+                .eq('id', rowMove.dbId)
+                .maybeSingle();
+            if (error) throw new Error(`Could not verify crate stock before undo: ${error.message}`);
+            if (!live) throw new Error(`Master Catalog row ${rowMove.dbId} not found during undo.`);
+            const boxNow = Math.max(0, Number(live.box_qty)||0);
+            const crateNow = Math.max(0, Number(live.crate_qty)||0);
+            const boxReturn = Math.max(0, Number(rowMove.boxDeducted)||0);
+            const crateRemove = Math.max(0, Number(rowMove.crateAdded)||0);
+            if (crateNow < crateRemove) {
+                throw new Error(`${movement.profile} / ${movement.itemCode}: Crate Stage has ${crateNow} PCS, but ${crateRemove} PCS must be returned. No unmark was saved.`);
+            }
+            await writeRow(cat, live, boxNow + boxReturn, crateNow - crateRemove);
+        }
     };
 
     try {
         if (isChecked) {
-            if (previous) return showToast('This crate is already marked complete.', 'warning');
+            if (previous) return showToast('This crate is already marked complete. Unmark it first if you need to correct it.', 'warning');
+
             const crateLines = getPackingContainerRecords(activePackingMonth, activePackingContainer)
                 .filter(p => String(p.crateNo||'').trim() === String(crateId||'').trim());
-
-            // Never save a completion flag without matching Packing List rows,
-            // because there would be no auditable PCS transfer to Master Catalog.
             if (!crateLines.length) {
-                showToast(`Crate ${crateId}: matching Packing List rows were not found. Check the selected month/container and crate number; no completion or stock change was saved.`, 'warning');
-                return;
+                return showToast(`Crate ${crateId}: matching Packing List rows were not found. No completion or stock change was saved.`, 'warning');
             }
 
             const grouped = new Map();
             for (const line of crateLines) {
-                const qty = Math.max(0, Number(line.pcsQty)||0);
+                const qty = Math.max(0, Math.floor(Number(line.pcsQty)||0));
                 if (qty <= 0) continue;
                 const cat = findCatalogItem(line);
-                if (!cat || !cat.db_id) throw new Error(`Master Catalog match not found for ${line.profile} / ${line.itemCode} / ${line.length}.`);
-                const key = `${cat.profile}|${cat.itemCode}|${cleanLen(cat.length)}|${cat.db_id}`;
+                if (!cat || !cat.db_id) {
+                    throw new Error(`Master Catalog match not found for ${line.profile} / ${line.itemCode} / ${line.length}.`);
+                }
+                const key = `${normalizeKey(cat.profile)}|${normalizeKey(cat.itemCode)}|${cleanLen(cat.length)}`;
                 if (!grouped.has(key)) grouped.set(key,{cat,qty:0});
                 grouped.get(key).qty += qty;
             }
-            if (!grouped.size) return showToast('This crate has no positive PCS quantity to complete.', 'warning');
+            if (!grouped.size) return showToast('This crate has no positive whole-PCS quantity to complete.', 'warning');
 
             const movements = [];
             for (const {cat,qty} of grouped.values()) {
-                const movement = {dbId:cat.db_id,profile:cat.profile,itemCode:cat.itemCode,length:cleanLen(cat.length),qty,boxDeducted:0,wrapDeducted:0,crateAdded:qty};
-                await updateCatalogStock(movement,'add-to-crate');
-                movements.push(movement);
+                const rowTransfers = await transferIntoCrate(cat, qty);
+                movements.push({
+                    dbId:cat.db_id,
+                    profile:cat.profile,
+                    itemCode:cat.itemCode,
+                    length:cleanLen(cat.length),
+                    qty,
+                    boxDeducted:qty,
+                    crateAdded:qty,
+                    rowTransfers
+                });
             }
+
             globalManualCrates[stateKey] = {
-                qty: movements.reduce((sum,m)=>sum+Number(m.qty||0),0),
-                month:activePackingMonth,container:activePackingContainer,crateNo:crateId,
+                qty:movements.reduce((sum,m)=>sum+Number(m.qty||0),0),
+                month:activePackingMonth,
+                container:activePackingContainer,
+                crateNo:crateId,
                 completedAt:new Date().toISOString(),
+                stockMovementVersion:2,
                 stockMovements:movements
             };
-            if (!await window.saveManualCratesToDB()) throw new Error('Could not save crate completion state. Stock changes will be rolled back.');
+            if (!await window.saveManualCratesToDB()) {
+                throw new Error('Could not save crate completion state. Stock changes will be rolled back.');
+            }
         } else {
             if (!previous) return showToast('This crate is not marked complete.', 'warning');
             const movements = Array.isArray(previous.stockMovements) ? previous.stockMovements : [];
-            // Legacy completion flags did not move stock, so only remove the flag.
-            // New flags carry exact movement details and can be safely reversed.
-            for (const movement of movements) await updateCatalogStock(movement,'return-from-crate');
+            for (const movement of movements) await reverseMovement(movement);
             delete globalManualCrates[stateKey];
-            if (!await window.saveManualCratesToDB()) throw new Error('Could not save crate uncompletion state. Stock changes will be rolled back.');
+            if (!await window.saveManualCratesToDB()) {
+                throw new Error('Could not save crate uncompletion state. Stock changes will be rolled back.');
+            }
+            if (!movements.length) {
+                showToast(
+                    `Legacy crate completion ${crateId} was cleared, but its old record had no saved stock-movement details. No stock was reversed. Verify stock before marking it again.`,
+                    'warning'
+                );
+            }
         }
 
-        showToast(isChecked
-            ? `Crate ${crateId} completed. ${globalManualCrates[stateKey]?.qty||0} PCS transferred from Box Stock to Crate Stock.`
-            : `Crate ${crateId} unmarked. The exact PCS were transferred back from Crate Stock to Box Stock.`, 'success');
-        renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
-    } catch (e) {
-        console.error('Crate completion stock movement failed:',e);
-        // Restore the crate-completion state if persistence failed.
-        if (previous) globalManualCrates[stateKey]=previous; else delete globalManualCrates[stateKey];
-        // Best-effort reverse already-applied DB stock updates in reverse order.
-        for (const changed of changedCatalog.reverse()) {
-            try {
-                const {error} = await supabaseClient.from('master_catalog').update({
-                    box_qty:changed.before.boxQty,
-                    wrap_qty:changed.before.wrapQty,
-                    punch_qty:changed.before.punchQty,
-                    cut_qty:changed.before.cutQty,
-                    crate_qty:changed.before.crateQty
-                }).eq('id',changed.cat.db_id);
-                if (error) console.error('Stock rollback failed:',error);
-                else Object.assign(changed.cat,changed.before);
-            } catch (rollbackError) { console.error('Stock rollback failed:',rollbackError); }
+        if (isChecked) {
+            showToast(
+                `Crate ${crateId} completed. ${globalManualCrates[stateKey]?.qty||0} PCS transferred from Box Stock to Crate Stock.`,
+                'success'
+            );
+        } else if (previous?.stockMovements?.length) {
+            showToast(`Crate ${crateId} unmarked. The exact PCS were returned from Crate Stock to Box Stock.`, 'success');
         }
-        showToast(e.message||'Could not update crate stock safely. Existing stock has been left unchanged where rollback succeeded.','error');
+
+        renderPackingListTable();
+        renderDashboard();
+        renderProfileSummaryTable();
+        renderBalanceWorkTable();
+    } catch (e) {
+        console.error('Crate completion stock movement failed:', e);
+        if (previous) globalManualCrates[stateKey] = previous;
+        else delete globalManualCrates[stateKey];
+
+        // Roll back only rows changed by this operation, in reverse order.
+        for (const changed of changedRows.slice().reverse()) {
+            try {
+                const {error} = await supabaseClient.from('master_catalog')
+                    .update({
+                        box_qty:changed.before.boxQty,
+                        crate_qty:changed.before.crateQty
+                    }).eq('id', changed.dbId);
+                if (error) {
+                    console.error('Stock rollback failed:', error);
+                } else {
+                    const cat = masterData.find(m =>
+                        Array.isArray(m.db_ids) && m.db_ids.some(id => String(id) === String(changed.dbId))
+                    );
+                    if (cat) {
+                        const row = (cat.dbRows||[]).find(r => String(r.id) === String(changed.dbId));
+                        if (row) {
+                            row.boxQty = changed.before.boxQty;
+                            row.crateQty = changed.before.crateQty;
+                        }
+                        refreshAggregateCatalog(cat);
+                    }
+                }
+            } catch (rollbackError) {
+                console.error('Stock rollback failed:', rollbackError);
+            }
+        }
+        showToast(
+            e.message || 'Could not update crate stock safely. Verify the Master Catalog before retrying.',
+            'error'
+        );
     } finally {
         isAppBusy = false;
     }
 };
+
 
 window.saveManualCrateQty = async function(crateId, qty) {
     if (currentUserRole !== 'Admin') return;
