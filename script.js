@@ -7998,7 +7998,8 @@ async function processPlExcelUpload() {
   const normalizeHeader=h=>{
     const raw=String(h??'').replace(/\uFEFF/g,'').trim().toLowerCase();
     const c=raw.replace(/[^a-z0-9]/g,'');
-    if(['#','cratenumber','crateno','crateid','crate'].includes(raw)||['cratenumber','crateno','crateid'].includes(c)) return 'crateno';
+    // AIS source workbooks use "Crate number", "Crate No", or abbreviated "No.".
+    if(['#','no.','no','cratenumber','crateno','crateid','crate'].includes(raw)||['no','cratenumber','crateno','crateid'].includes(c)) return 'crateno';
     if(['profileno','profile','profilecode'].includes(c)) return 'profile';
     if(['itemcode','item','itemnumber','itemno','itemnumbercode'].includes(c)) return 'itemcode';
     if(['length','profilelength','lengthmm','lengthinmm'].includes(c)) return 'length';
@@ -8009,7 +8010,9 @@ async function processPlExcelUpload() {
     if(['ponumber','po','pono','purchaseorderno','purchaseordernumber'].includes(c)) return 'ponumber';
     return c;
   };
-  const requiredHeaders=['crateno','profile','itemcode'];
+  // Crate No is optional; accept the common Profile No. + Item Code +
+  // Number of Crates + Pcs per Crate layout used by the uploaded AIS sheet.
+  const requiredHeaders=['profile','itemcode'];
   try {
     activePackingMonth=uploadMonth;
     activePackingContainer=uploadContainer;
@@ -8027,9 +8030,11 @@ async function processPlExcelUpload() {
       }
       if(rawJson) break;
     }
-    if(!rawJson) throw new Error('Required columns not found. Excel must contain: Crate No, Profile and Item Code, plus Number of Crates with Pcs per Crate and/or Total Qty. Legacy Qty sheets are also supported. Length is optional when Item Code identifies one Master Catalog item.');
-    const col={}; [...requiredHeaders,'length','ponumber','numberofcrates','pcspercrate','totalqty','qty'].forEach(h=>col[h]=headers.indexOf(h));
+    if(!rawJson) throw new Error('Required columns not found. Excel must contain Profile (or Profile No.) and Item Code, plus Number of Crates with Pcs per Crate and/or Total Qty. Crate No is optional; when omitted, crate numbers are generated automatically.');
+    const col={}; [...requiredHeaders,'crateno','length','ponumber','numberofcrates','pcspercrate','totalqty','qty'].forEach(h=>col[h]=headers.indexOf(h));
     const get=(row,h)=>col[h]>=0?row[col[h]]:'';
+    const hasQtyColumns=['numberofcrates','pcspercrate','totalqty','qty'].some(h=>col[h]>=0);
+    if(!hasQtyColumns) throw new Error('Quantity columns not found. Include Number of Crates with Pcs per Crate, or Total Qty / Qty.');
     const normProfile=v=>String(v??'').trim().toUpperCase().replace(/^AL-\s*/,'');
     const normCode=v=>String(v??'').trim().toUpperCase();
     const normLength=v=>String(v??'').replace(/mm/gi,'').trim().replace(/\.0$/,'');
@@ -8049,6 +8054,7 @@ async function processPlExcelUpload() {
     const rowsToInsert=[], errors=[], seen=new Set();
     let lastMergedCrateRaw='';
     let lastMergedCrateCount=1;
+    let generatedCrateBase=0;
     for(let i=headerRowIndex+1;i<rawJson.length;i++){
       const row=rawJson[i]||[];
       if(row.every(v=>String(v??'').trim()==='')) { lastMergedCrateRaw=''; lastMergedCrateCount=1; continue; }
@@ -8063,7 +8069,13 @@ async function processPlExcelUpload() {
       // Excel. Continuation rows inherit both values so every profile expands to
       // the same physical crates.
       const hasItemData=!!(profileRaw&&itemCode&&(qtyRaw||pcsPerCrateRaw));
-      const crateRaw=crateCellRaw || (hasItemData ? lastMergedCrateRaw : '');
+      // Explicit Crate No takes priority. If absent, assign a generated crate
+      // group to each populated product row (e.g. 1-i, 1-ii, 2-i).
+      let crateRaw=crateCellRaw || (hasItemData ? lastMergedCrateRaw : '');
+      if(hasItemData && !crateCellRaw && !crateRaw){
+        generatedCrateBase += 1;
+        crateRaw = String(generatedCrateBase);
+      }
       const crateCountRaw=crateCountCellRaw || (!crateCellRaw && hasItemData ? String(lastMergedCrateCount) : '');
       if(crateCellRaw){
         lastMergedCrateRaw=crateCellRaw;
