@@ -28,7 +28,7 @@
       }
     });
   </script>
-  <link rel="stylesheet" href="style.css?v=20261128-current-pl-planner-readonly">
+  <link rel="stylesheet" href="style.css?v=20261219-safe-final-1">
 
 <style id="ais-nav-v9-theme">
   body{font-family:"Inter","Plus Jakarta Sans",system-ui,sans-serif;}
@@ -136,10 +136,10 @@
     <div class="ais-login-backdrop"></div>
     <div class="ais-login-shell">
       <section class="ais-login-visual">
-        <img src="alumex-global-hero.png" class="ais-global-image" alt="Alumex global operations">
+        <img src="alumex-global-hero.webp" class="ais-global-image" alt="Alumex global operations">
         <div class="ais-visual-overlay"></div>
         <div class="ais-brand-lockup">
-          <img src="alumex-logo-cropped.png" class="ais-logo" alt="Alumex logo">
+          <img src="alumex-logo-cropped.webp" class="ais-logo" alt="Alumex logo">
           <div class="ais-brand-title">AFFORDABLE INTERIOR SYSTEMS</div>
           <div class="ais-brand-sub">Production • Stock • Reject • Packing • Shipment</div>
         </div>
@@ -214,7 +214,7 @@
         <div class="alumex-logo-frame" aria-label="Alumex animated logo">
           <span class="logo-orbit logo-orbit-a" aria-hidden="true"></span>
           <span class="logo-orbit logo-orbit-b" aria-hidden="true"></span>
-          <img src="alumex-logo.png" class="alumex-logo-svg" alt="Alumex logo">
+          <img src="alumex-logo-cropped.webp" class="alumex-logo-svg" alt="Alumex logo">
         </div>
         <div class="header-titles">
           <h1>AIS TRACKER <span class="ais-brand-divider">|</span> AFFORDABLE INTERIOR SYSTEMS</h1>
@@ -455,7 +455,7 @@
     <!-- TAB 0: Dashboard -->
     <div id="dashboardTab" class="tab-content active">
       <section class="dashboard-hero" aria-label="Alumex Operations Dashboard">
-        <img src="alumex-logo-cropped.png" class="dashboard-exact-logo" alt="Alumex logo">
+        <img src="alumex-logo-cropped.webp" class="dashboard-exact-logo" alt="Alumex logo">
         <div class="dashboard-hero-overlay"></div>
         <div class="dashboard-hero-grid-glow" aria-hidden="true"></div>
         <div class="dashboard-hero-content">
@@ -652,7 +652,7 @@
 <div class="form-grid stock-filter-toolbar" style="margin-bottom: 14px; background: var(--emerald-light); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--emerald-border);"><div class="form-group" style="max-width: 250px;"><label style="color: var(--primary-dark); font-weight: 700;"><i class="fa-solid fa-filter"></i> 1. Select Profile:</label><select id="stockFilterProfile" onchange="onStockProfileFilterChange()"><option value="">-- All Profiles --</option></select></div><div class="form-group" style="max-width: 250px;"><label style="color: var(--primary-dark); font-weight: 700;"><i class="fa-solid fa-magnifying-glass"></i> 2. Select Item Code:</label><select id="stockFilterItemCode" onchange="renderProfileSummaryTable()"><option value="">-- All Item Codes --</option></select></div></div><div class="table-container"><table><thead><tr><th style="width: 65px;">Profile</th><th style="width: 110px;">Item Code</th><th style="width: 75px;">Length</th><th style="width: 65px;">Unit Wt</th><th>Cut Stock</th><th>Punch Stock</th><th>Wrap Stock</th><th>Box Stock (Pcs)</th><th style="background: linear-gradient(180deg, #059669 0%, #047857 100%); color:#fff;">Packed Boxes</th><th style="background: linear-gradient(180deg, #b45309 0%, #d97706 100%);">Crate Stock</th><th style="background: linear-gradient(180deg, #022c22 0%, #064e3b 100%);">Total Stock (Pcs/kg)</th><th style="width: 70px;">Action</th></tr></thead><tbody id="profileSummaryTableBody"></tbody></table></div></div></div>
 
     <!-- Balance Work Tab -->
-    <div id="balanceWorkTab" class="tab-content"><div class="card"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;"><h3 style="margin:0;"><i class="fa-solid fa-scale-balanced"></i> Balance Work & Pending Production Analysis</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-accent" onclick="exportBalanceWorkExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button><button class="btn" style="background:#dc2626;color:#fff;" onclick="exportBalanceWorkPdf()"><i class="fa-solid fa-file-pdf"></i> PDF</button></div></div><div class="balance-filterbar"><div><label><i class="fa-solid fa-filter"></i> PL Balance Filter</label><select id="balancePlFilter" onchange="renderBalanceWorkTable()"><option value="all">All Active PL Lines</option><option value="pending">Pending PL Balance Only</option><option value="available">Available Balance Only</option><option value="all_po">All Production Orders</option><option value="pending_po">Pending Production Order Balance</option><option value="available_po">Available Production Order Balance</option></select></div><div class="balance-filter-info" id="balancePlFilterInfo">Active PL balance is calculated from the latest active Packing List.</div></div><div class="table-container balance-work-container"><table id="balanceWorkTable" class="balance-work-table"><thead><tr><th>Profile</th><th>Item Code</th><th>Cut Length</th><th>Ex Length</th><th>Pcs / Ex</th><th>WIP + Box</th><th>Crate</th><th>Unshipped PO</th><th style="background: linear-gradient(180deg, #9f1239 0%, #e11d48 100%); color: #fff;">PO Pending</th><th style="background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%); color: #fff;">PL Balance</th><th style="background: var(--primary-dark); color: #fff;">Req. Extrusions</th><th style="background: #0369a1; color: #fff;">Unboxed</th><th style="background: #b45309; color: #fff;">Req. Boxes</th><th style="background: #047857; color: #fff;">Cardboard</th></tr></thead><tbody id="balanceWorkTableBody"></tbody></table></div></div></div>
+    <div id="balanceWorkTab" class="tab-content"><div class="card"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;"><h3 style="margin:0;"><i class="fa-solid fa-scale-balanced"></i> Balance Work & Pending Production Analysis</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-accent" onclick="exportBalanceWorkExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button><button class="btn" style="background:#dc2626;color:#fff;" onclick="exportBalanceWorkPdf()"><i class="fa-solid fa-file-pdf"></i> PDF</button></div></div><div class="balance-filterbar"><div><label><i class="fa-solid fa-filter"></i> PL Balance Filter</label><select id="balancePlFilter" onchange="renderBalanceWorkTable()"><option value="all">All Active PL Lines</option><option value="pending">Pending PL Balance Only</option><option value="available">Available Balance Only</option><option value="all_po">All Production Orders</option><option value="pending_po">Pending Production Order Balance</option><option value="available_po">Available Production Order Balance</option></select></div><div class="balance-filter-info" id="balancePlFilterInfo">Active PL balance is calculated from the latest active Packing List.</div></div><div class="table-container balance-work-container"><table id="balanceWorkTable" class="balance-work-table"><thead><tr><th>Profile</th><th>Item Code</th><th>Cut Length</th><th>Ex Length</th><th>Pcs / Ex</th><th>WIP + Box</th><th>Crate</th><th>Unshipped PO</th><th style="background: linear-gradient(180deg, #9f1239 0%, #e11d48 100%); color: #fff;">PO Pending</th><th style="background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%); color: #fff;">PL Balance</th><th style="background: var(--primary-dark); color: #fff;">Req. Extrusions</th><th style="background: linear-gradient(180deg,#9f1239 0%,#e11d48 100%);color:#fff;">Pending Extrusion</th><th style="background: #0369a1; color: #fff;">Unboxed</th><th style="background: #b45309; color: #fff;">Req. Boxes</th><th style="background: #047857; color: #fff;">Cardboard</th></tr></thead><tbody id="balanceWorkTableBody"></tbody></table></div></div></div>
     
     <!-- NEXT PL PLANNING TAB -->
 
@@ -1300,7 +1300,7 @@
     <!-- EXTRUSION STOCK & PO REQUIREMENTS: additive module, independent of existing inventory tables -->
     <div id="extrusionTab" class="tab-content">
       <div class="card extrusion-hero"><div><span class="extrusion-eyebrow">MATERIAL PLANNING WORKSPACE</span><h2><i class="fa-solid fa-ruler-combined"></i> Extrusion Stock & PO Planning</h2><p>Extrusion length requirements are calculated from open Production Orders and Master Catalog data. Receipt records are stored separately from existing stock tables.</p></div><div class="extrusion-hero-mark"><i class="fa-solid fa-cubes-stacked"></i></div></div>
-      <div class="extrusion-subnav" role="tablist"><button class="extrusion-sub-btn active" onclick="switchExtrusionSubTab('exPlantInSubTab',this)"><i class="fa-solid fa-dolly"></i> Plant Extrusion IN</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exStockSubTab',this)"><i class="fa-solid fa-boxes-stacked"></i> Stock Summary</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exCurrentPlSubTab',this)"><i class="fa-solid fa-clipboard-list"></i> Current PL Requirement</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exInSubTab',this)"><i class="fa-solid fa-list-check"></i> PO-wise Requirement</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exCutUsageSubTab',this)"><i class="fa-solid fa-clock-rotate-left"></i> History</button></div>
+      <div class="extrusion-subnav" role="tablist"><button class="extrusion-sub-btn active" onclick="switchExtrusionSubTab('exPlantInSubTab',this)"><i class="fa-solid fa-dolly"></i> Plant Extrusion IN</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exStockSubTab',this)"><i class="fa-solid fa-boxes-stacked"></i> Stock Summary</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exCurrentPlSubTab',this)"><i class="fa-solid fa-clipboard-list"></i> Current PL Requirement</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exAllPoPendingSubTab',this)"><i class="fa-solid fa-clipboard-check"></i> All PO Pending Extrusion</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exInSubTab',this)"><i class="fa-solid fa-list-check"></i> PO-wise Requirement</button><button class="extrusion-sub-btn" onclick="switchExtrusionSubTab('exCutUsageSubTab',this)"><i class="fa-solid fa-clock-rotate-left"></i> History</button></div>
       <section id="exStockSubTab" class="extrusion-sub-content" style="display:none">
         <div class="card"><div class="ex-section-title"><div><h3><i class="fa-solid fa-chart-column"></i> Extrusion Physical Stock Ledger</h3><p>Profile and extrusion length follow Master Catalog. Opening balance carries forward from the previous month. Monthly IN includes PO-linked receipts and trolley-wise plant arrivals; monthly OUT includes stock issues and saved Cut deductions.</p></div><div class="ex-actions"><button class="btn btn-accent" onclick="renderExtrusionModule(true)"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button><button class="btn" onclick="exportExtrusionPhysicalStockExcel()"><i class="fa-solid fa-file-excel"></i> Download Excel</button><button class="btn btn-danger" type="button" onclick="resetExtrusionStockToZero()"><i class="fa-solid fa-rotate-left"></i> Reset Stock to 0</button></div></div>
           <div class="ex-stock-month-banner"><strong id="exStockMonthLabel">Current Stock Month</strong><span>Opening balance carries forward automatically. Monthly IN / OUT totals restart each calendar month; previous movements remain in history.</span></div><div class="ex-stock-kpi-strip"><div><span>Monthly Stock IN</span><b id="exPhysicalTotalIn">0</b></div><div><span>Monthly Stock OUT</span><b id="exPhysicalTotalOut">0</b></div><div><span>Available Extrusions</span><b id="exPhysicalAvailable">0</b></div><div><span>Profile / Length Lines</span><b id="exPhysicalLines">0</b></div></div>
@@ -1355,7 +1355,38 @@
           <div id="exCurrentPlNotice" class="ex-current-pl-notice" style="display:none"></div>
           <div class="ex-kpis ex-current-pl-kpis"><div><span>Required Extrusions</span><b id="exCurrentPlRequired">0</b></div><div><span>Available Stock</span><b id="exCurrentPlAvailable">0</b></div><div><span>Short Extrusions</span><b id="exCurrentPlShort">0</b></div><div><span>Profile / Length Lines</span><b id="exCurrentPlLines">0</b></div></div>
           <div class="table-container"><table class="ex-table ex-current-pl-table"><thead><tr><th>Profile</th><th>Extrusion Length (mm)</th><th>Required Extrusion</th><th>Available Stock Extrusion</th><th>Short Extrusion</th><th>Status</th></tr></thead><tbody id="exCurrentPlBody"><tr><td colspan="6">Select Current PL to calculate extrusion requirements.</td></tr></tbody><tfoot id="exCurrentPlFoot"></tfoot></table></div>
-          <p class="ex-current-pl-footnote"><i class="fa-solid fa-circle-info"></i> Required extrusion count matches Packing List Tracker: Pending Cut PCS = max(0, PL PCS − current Cut / Punch / Wrapping / Box / Crate stock); PCS per extrusion = floor(Extrusion Length ÷ Cut Length); Req Ex = ceiling(Pending Cut PCS ÷ PCS per extrusion). Lines sharing the same Profile + Extrusion Length are summed. Physical extrusion stock is reduced when Daily Production Cut entries are saved.</p>
+          <p class="ex-current-pl-footnote"><i class="fa-solid fa-circle-info"></i> Required extrusion count matches Packing List Tracker: Pending Cut PCS = max(0, PL PCS − current Cut / Punch / Wrapping / Box / Crate stock); PCS per extrusion = floor(Extrusion Length ÷ Cut Length); Req Ex = ceiling(Pending Cut PCS ÷ PCS per extrusion). Lines sharing the same Profile + Extrusion Length are summed. Pending PO Requirement is calculated from unshipped PO PCS after current production / crate stock and converted to extrusion quantities. Balance Work Pending Extrusion deducts available physical extrusion stock from that PO requirement. Physical extrusion stock is reduced when Daily Production Cut entries are saved.</p>
+        </div>
+      </section>
+
+
+      <section id="exAllPoPendingSubTab" class="extrusion-sub-content" style="display:none">
+        <div class="card">
+          <div class="ex-section-title">
+            <div><h3><i class="fa-solid fa-clipboard-check"></i> All Production Orders — Pending Extrusion Requirement</h3>
+              <p>Shows extrusion requirements for every unshipped Production Order across all profiles, after deducting current production-stage and crate PCS stock. Available physical extrusion stock is then deducted to show the remaining Pending Extrusion.</p>
+            </div>
+            <div class="ex-actions">
+              <button class="btn btn-accent" onclick="renderAllPoPendingExtrusion(true)"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+              <button class="btn" onclick="exportAllPoPendingExtrusionExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+              <button class="btn" onclick="exportAllPoPendingExtrusionPdf()"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+            </div>
+          </div>
+          <div id="exAllPoPendingNotice" class="ex-current-pl-notice" style="display:none"></div>
+          <div class="ex-kpis ex-current-pl-kpis">
+            <div><span>Required PO Extrusions</span><b id="exAllPoRequired">0</b></div>
+            <div><span>Available Physical Stock</span><b id="exAllPoAvailable">0</b></div>
+            <div><span>Pending Extrusions</span><b id="exAllPoPending">0</b></div>
+            <div><span>Profile / Length Lines</span><b id="exAllPoLines">0</b></div>
+          </div>
+          <div class="table-container">
+            <table class="ex-table ex-current-pl-table">
+              <thead><tr><th>Profile</th><th>Extrusion Length (mm)</th><th>Pending PO PCS</th><th>Required PO Extrusions</th><th>Available Stock Extrusion</th><th>Pending Extrusion</th><th>Status</th></tr></thead>
+              <tbody id="exAllPoPendingBody"><tr><td colspan="7">Refresh to calculate all Production Order extrusion requirements.</td></tr></tbody>
+              <tfoot id="exAllPoPendingFoot"></tfoot>
+            </table>
+          </div>
+          <p class="ex-current-pl-footnote"><i class="fa-solid fa-circle-info"></i> Calculation: Pending PO PCS = max(0, Unshipped PO PCS − current Cut / Punch / Wrapping / Box / Crate stock). Required PO Extrusions are calculated per Master Catalog item and grouped by Profile + Extrusion Length. Available extrusion stock is allocated once per group; Pending Extrusion = max(0, Required PO Extrusions − Available Stock Extrusion).</p>
         </div>
       </section>
 
@@ -1463,7 +1494,7 @@
 
 <link rel="stylesheet" href="theme-professional-v5.css?v=5.0.0-20261210">
 <link rel="stylesheet" href="theme-professional-v5-1.css?v=5.2.0-20261210">
-<script src="script.js?v=20261210-v5-3-crate-stock-transfer"></script>
+<script src="script.js?v=20261219-safe-final-1"></script>
 
 <script>
 (function(){
@@ -1520,7 +1551,7 @@ document.addEventListener('DOMContentLoaded',()=>{const h=document.getElementByI
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('ppContView');if(v)v.addEventListener('change',()=>{if(typeof ppSmartRenderContainer==='function')ppSmartRenderContainer();});});
 </script>
 
-<link rel="stylesheet" href="theme-alumex-v6.css?v=6.1.0-font-clarity-20261210">
+<link rel="stylesheet" href="theme-alumex-v6.css?v=6.1.0-safe-final-1">
 
 </body>
 </html>

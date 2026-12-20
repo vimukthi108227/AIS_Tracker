@@ -84,7 +84,7 @@ body.dark-mode .tab-btn { color: var(--text-muted); }
 @keyframes zoomModal { to { transform: scale(1); } }
 .modal-content input, .modal-content select { width: 100%; padding: 10px 12px; margin: 6px 0 14px 0; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 13.5px; text-align: left; }
 
-.login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #050b14; background-image: linear-gradient(rgba(2, 6, 23, 0.65), rgba(2, 6, 23, 0.85)), url('ais_2.jpg'), url('alumex-global.png'); background-size: cover; background-position: center; background-repeat: no-repeat; z-index: 99999; display: flex; justify-content: center; align-items: center; animation: bgZoomInOut 30s infinite alternate ease-in-out; overflow: hidden; }
+.login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #050b14; background-image: linear-gradient(rgba(2, 6, 23, 0.65), rgba(2, 6, 23, 0.85)), url('alumex-global.webp'); background-size: cover; background-position: center; background-repeat: no-repeat; z-index: 99999; display: flex; justify-content: center; align-items: center; animation: bgZoomInOut 30s infinite alternate ease-in-out; overflow: hidden; }
 @keyframes bgZoomInOut { 0% { background-size: 100%; } 100% { background-size: 110%; } }
 
 .tech-grid-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(rgba(16, 185, 129, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(16, 185, 129, 0.05) 1px, transparent 1px); background-size: 30px 30px; pointer-events: none; z-index: 1; }
@@ -1067,7 +1067,7 @@ html{width:100%;min-width:0;}
 .dashboard-hero{
   position:relative; min-height:156px; margin:0 0 18px; overflow:hidden;
   border-radius:20px; border:1px solid rgba(16,185,129,.24);
-  background:#0b3341 url('alumex-global.png') right center/auto 100% no-repeat;
+  background:#0b3341 url('alumex-global.webp') right center/auto 100% no-repeat;
   box-shadow:0 14px 30px rgba(15,39,66,.14), inset 0 1px 0 rgba(255,255,255,.25);
   isolation:isolate;
 }
@@ -1169,7 +1169,7 @@ html{width:100%;min-width:0;}
   border:1px solid rgba(51,195,181,.32)!important;
   border-radius:22px!important;
   background-color:#082d3b!important;
-  background-image:url('alumex-global.png')!important;
+  background-image:url('alumex-global.webp')!important;
   background-position:right center!important;
   background-repeat:no-repeat!important;
   background-size:auto 116%!important;
@@ -1388,7 +1388,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   border-radius:22px!important;
   border:1px solid rgba(25,143,168,.34)!important;
   background-color:#0a5263!important;
-  background-image:url('alumex-global.png')!important;
+  background-image:url('alumex-global.webp')!important;
   background-repeat:no-repeat!important;
   background-size:cover!important;
   background-position:center 48%!important;
@@ -1455,7 +1455,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   #dashboardTab .dashboard-shipment-timer-label{font-size:7px!important;}
   #dashboardTab .dashboard-shipment-timer{font-size:14px!important;padding:6px 8px!important;letter-spacing:.6px!important;}
 }
-\n\n/* ===== V28 - DASHBOARD REFERENCE LAYOUT =====\n   Match the supplied reference: main nav only, then one clean ALUMEX image hero.\n   The existing dashboard charts/data remain unchanged. */\n#mainNavTabs.dashboard-nav-mode{margin-bottom:10px!important;}\n#mainNavTabs.dashboard-nav-mode .smart-subnav{display:none!important;}\n\n#dashboardTab{padding-top:0!important;}\n#dashboardTab .dashboard-hero,\n#dashboardTab .dashboard-hero.has-shipment-handover{\n  min-height:178px!important;\n  height:178px!important;\n  margin:0 0 16px!important;\n  border-radius:18px!important;\n  overflow:hidden!important;\n  background-image:linear-gradient(90deg,rgba(2,35,49,.72) 0%,rgba(2,64,77,.30) 45%,rgba(0,95,112,.10) 100%),url('alumex-global.png')!important;\n  background-repeat:no-repeat!important;\n  background-size:100% 100%!important;\n  background-position:center!important;\n  box-shadow:0 12px 28px rgba(5,42,56,.16)!important;\n}\n#dashboardTab .dashboard-hero::after{\n  background:linear-gradient(90deg,rgba(1,31,44,.32) 0%,rgba(1,62,75,.12) 50%,rgba(0,84,98,.04) 100%)!important;\n}\n#dashboardTab .dashboard-shipment-handover{\n  position:absolute!important;\n  inset:0!important;\n  margin:0!important;\n  min-height:0!important;\n  height:100%!important;\n  padding:18px 22px!important;\n  border:0!important;\n  border-radius:0!important;\n  background:transparent!important;\n  box-shadow:none!important;\n  backdrop-filter:none!important;\n  -webkit-backdrop-filter:none!important;\n  display:flex!important;\n  align-items:flex-start!important;\n  justify-content:space-between!important;\n  gap:18px!important;\n}\n#dashboardTab .dashboard-shipment-handover-info{\n  padding:9px 14px 9px 9px!important;\n  border-radius:14px!important;\n  background:rgba(2,54,72,.48)!important;\n  border:1px solid rgba(205,246,255,.20)!important;\n  box-shadow:0 8px 18px rgba(0,25,42,.16)!important;\n  backdrop-filter:blur(6px)!important;\n  -webkit-backdrop-filter:blur(6px)!important;\n}\n#dashboardTab .dashboard-shipment-icon{\n  width:44px!important;height:44px!important;min-width:44px!important;\n  background:rgba(55,176,221,.25)!important;\n  border-color:rgba(215,250,255,.24)!important;\n}\n#dashboardTab .dashboard-shipment-handover h4{font-size:9px!important;color:#d9f8ff!important;}\n#dashboardTab #shipmentTargetDisplay{font-size:13px!important;color:#fff!important;}\n#dashboardTab .dashboard-shipment-timer-wrap{\n  min-width:215px!important;\n  align-items:flex-end!important;\n  padding-top:2px!important;\n}\n#dashboardTab .dashboard-shipment-timer-label{font-size:8px!important;color:#d9f8ff!important;}\n#dashboardTab .dashboard-shipment-timer{\n  background:rgba(0,37,59,.72)!important;\n  border:1px solid rgba(215,250,255,.20)!important;\n  border-radius:12px!important;\n  padding:7px 13px!important;\n  font-size:20px!important;\n  box-shadow:0 8px 20px rgba(0,24,40,.16)!important;\n}\n#dashboardTab .dashboard-hero-content,\n#dashboardTab .dashboard-hero-command,\n#dashboardTab .dashboard-hero-mark{display:none!important;}\n\n@media(max-width:1100px){\n  #dashboardTab .dashboard-hero,\n  #dashboardTab .dashboard-hero.has-shipment-handover{height:165px!important;min-height:165px!important;background-size:100% 100%!important;}\n  #dashboardTab .dashboard-shipment-handover{padding:13px 15px!important;}\n  #dashboardTab .dashboard-shipment-timer-wrap{min-width:185px!important;}\n  #dashboardTab .dashboard-shipment-timer{font-size:17px!important;}\n}\n@media(max-width:700px){\n  #dashboardTab .dashboard-hero,\n  #dashboardTab .dashboard-hero.has-shipment-handover{height:150px!important;min-height:150px!important;border-radius:14px!important;}\n  #dashboardTab .dashboard-shipment-handover{padding:10px!important;gap:8px!important;}\n  #dashboardTab .dashboard-shipment-handover-info{padding:6px 8px 6px 6px!important;max-width:62%!important;}\n  #dashboardTab .dashboard-shipment-icon{width:36px!important;height:36px!important;min-width:36px!important;}\n  #dashboardTab .dashboard-shipment-handover h4{font-size:7px!important;}\n  #dashboardTab #shipmentTargetDisplay{font-size:9px!important;}\n  #dashboardTab .dashboard-shipment-timer-wrap{min-width:0!important;padding-top:0!important;}\n  #dashboardTab .dashboard-shipment-timer-label{font-size:6px!important;}\n  #dashboardTab .dashboard-shipment-timer{font-size:12px!important;padding:5px 7px!important;}\n}\n
+\n\n/* ===== V28 - DASHBOARD REFERENCE LAYOUT =====\n   Match the supplied reference: main nav only, then one clean ALUMEX image hero.\n   The existing dashboard charts/data remain unchanged. */\n#mainNavTabs.dashboard-nav-mode{margin-bottom:10px!important;}\n#mainNavTabs.dashboard-nav-mode .smart-subnav{display:none!important;}\n\n#dashboardTab{padding-top:0!important;}\n#dashboardTab .dashboard-hero,\n#dashboardTab .dashboard-hero.has-shipment-handover{\n  min-height:178px!important;\n  height:178px!important;\n  margin:0 0 16px!important;\n  border-radius:18px!important;\n  overflow:hidden!important;\n  background-image:linear-gradient(90deg,rgba(2,35,49,.72) 0%,rgba(2,64,77,.30) 45%,rgba(0,95,112,.10) 100%),url('alumex-global.webp')!important;\n  background-repeat:no-repeat!important;\n  background-size:100% 100%!important;\n  background-position:center!important;\n  box-shadow:0 12px 28px rgba(5,42,56,.16)!important;\n}\n#dashboardTab .dashboard-hero::after{\n  background:linear-gradient(90deg,rgba(1,31,44,.32) 0%,rgba(1,62,75,.12) 50%,rgba(0,84,98,.04) 100%)!important;\n}\n#dashboardTab .dashboard-shipment-handover{\n  position:absolute!important;\n  inset:0!important;\n  margin:0!important;\n  min-height:0!important;\n  height:100%!important;\n  padding:18px 22px!important;\n  border:0!important;\n  border-radius:0!important;\n  background:transparent!important;\n  box-shadow:none!important;\n  backdrop-filter:none!important;\n  -webkit-backdrop-filter:none!important;\n  display:flex!important;\n  align-items:flex-start!important;\n  justify-content:space-between!important;\n  gap:18px!important;\n}\n#dashboardTab .dashboard-shipment-handover-info{\n  padding:9px 14px 9px 9px!important;\n  border-radius:14px!important;\n  background:rgba(2,54,72,.48)!important;\n  border:1px solid rgba(205,246,255,.20)!important;\n  box-shadow:0 8px 18px rgba(0,25,42,.16)!important;\n  backdrop-filter:blur(6px)!important;\n  -webkit-backdrop-filter:blur(6px)!important;\n}\n#dashboardTab .dashboard-shipment-icon{\n  width:44px!important;height:44px!important;min-width:44px!important;\n  background:rgba(55,176,221,.25)!important;\n  border-color:rgba(215,250,255,.24)!important;\n}\n#dashboardTab .dashboard-shipment-handover h4{font-size:9px!important;color:#d9f8ff!important;}\n#dashboardTab #shipmentTargetDisplay{font-size:13px!important;color:#fff!important;}\n#dashboardTab .dashboard-shipment-timer-wrap{\n  min-width:215px!important;\n  align-items:flex-end!important;\n  padding-top:2px!important;\n}\n#dashboardTab .dashboard-shipment-timer-label{font-size:8px!important;color:#d9f8ff!important;}\n#dashboardTab .dashboard-shipment-timer{\n  background:rgba(0,37,59,.72)!important;\n  border:1px solid rgba(215,250,255,.20)!important;\n  border-radius:12px!important;\n  padding:7px 13px!important;\n  font-size:20px!important;\n  box-shadow:0 8px 20px rgba(0,24,40,.16)!important;\n}\n#dashboardTab .dashboard-hero-content,\n#dashboardTab .dashboard-hero-command,\n#dashboardTab .dashboard-hero-mark{display:none!important;}\n\n@media(max-width:1100px){\n  #dashboardTab .dashboard-hero,\n  #dashboardTab .dashboard-hero.has-shipment-handover{height:165px!important;min-height:165px!important;background-size:100% 100%!important;}\n  #dashboardTab .dashboard-shipment-handover{padding:13px 15px!important;}\n  #dashboardTab .dashboard-shipment-timer-wrap{min-width:185px!important;}\n  #dashboardTab .dashboard-shipment-timer{font-size:17px!important;}\n}\n@media(max-width:700px){\n  #dashboardTab .dashboard-hero,\n  #dashboardTab .dashboard-hero.has-shipment-handover{height:150px!important;min-height:150px!important;border-radius:14px!important;}\n  #dashboardTab .dashboard-shipment-handover{padding:10px!important;gap:8px!important;}\n  #dashboardTab .dashboard-shipment-handover-info{padding:6px 8px 6px 6px!important;max-width:62%!important;}\n  #dashboardTab .dashboard-shipment-icon{width:36px!important;height:36px!important;min-width:36px!important;}\n  #dashboardTab .dashboard-shipment-handover h4{font-size:7px!important;}\n  #dashboardTab #shipmentTargetDisplay{font-size:9px!important;}\n  #dashboardTab .dashboard-shipment-timer-wrap{min-width:0!important;padding-top:0!important;}\n  #dashboardTab .dashboard-shipment-timer-label{font-size:6px!important;}\n  #dashboardTab .dashboard-shipment-timer{font-size:12px!important;padding:5px 7px!important;}\n}\n
 
 /* ===== V29 ALUMEX ELITE VISUAL SYSTEM =====
    Premium login + dashboard treatment based on the approved ALUMEX concept.
@@ -1478,7 +1478,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   background:#075b78!important;
 }
 .ais-global-image{
-  content:url('alumex-global-hero.png')!important;
+  content:url('alumex-global-hero.webp')!important;
   object-fit:cover!important;
   object-position:center!important;
   filter:saturate(1.05) contrast(1.03)!important;
@@ -1559,7 +1559,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   margin:0 0 16px!important;
   border-radius:18px!important;
   overflow:hidden!important;
-  background-image:linear-gradient(90deg,rgba(1,33,51,.14) 0%,rgba(0,72,91,.03) 60%,rgba(0,35,54,.10) 100%),url('alumex-global-hero.png')!important;
+  background-image:linear-gradient(90deg,rgba(1,33,51,.14) 0%,rgba(0,72,91,.03) 60%,rgba(0,35,54,.10) 100%),url('alumex-global-hero.webp')!important;
   background-size:cover!important;
   background-position:center!important;
   box-shadow:0 14px 34px rgba(3,45,63,.20)!important;
@@ -1686,7 +1686,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   margin:0 0 16px!important;
   border-radius:22px!important;
   overflow:hidden!important;
-  background-image:linear-gradient(180deg,rgba(2,31,45,.28) 0%,rgba(2,54,67,.08) 48%,rgba(1,37,52,.34) 100%),url('alumex-global-hero.png')!important;
+  background-image:linear-gradient(180deg,rgba(2,31,45,.28) 0%,rgba(2,54,67,.08) 48%,rgba(1,37,52,.34) 100%),url('alumex-global-hero.webp')!important;
   background-repeat:no-repeat!important;
   background-position:center!important;
   background-size:cover!important;
@@ -1872,7 +1872,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   inset:0!important;
   background:
     linear-gradient(180deg,rgba(255,255,255,.90) 0%,rgba(255,255,255,.94) 42%,rgba(255,255,255,.98) 100%),
-    url('alumex-global-hero.png') center/cover no-repeat!important;
+    url('alumex-global-hero.webp') center/cover no-repeat!important;
   opacity:.72!important;
   pointer-events:none!important;
 }
@@ -1885,7 +1885,7 @@ body.dark-mode #dashboardTab .chart-val-label{color:#8ca2ac!important;}
   overflow:hidden!important;
   background:
     linear-gradient(90deg,rgba(2,40,56,.82),rgba(2,87,103,.48),rgba(1,111,127,.20)),
-    url('alumex-global-hero.png') center/cover no-repeat!important;
+    url('alumex-global-hero.webp') center/cover no-repeat!important;
   box-shadow:0 8px 20px rgba(0,40,55,.14)!important;
 }
 #shipmentTab > .card:first-child .cargo-banner-header h2{

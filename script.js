@@ -4416,6 +4416,67 @@ function updateBalanceFilterInfo() {
     const el2 = document.getElementById('plSummaryBalanceFilterInfo'); if(el2) el2.textContent = `${activeLabel} — ${text}`;
 }
 
+
+// PO-pending extrusion calculation. PO pending PCS is first reduced by available
+// production-stage + crate PCS, converted to extrusion requirements per Master
+// Catalog cut-length line, then physical extrusion stock is allocated once per
+// Profile + Extrusion Length group (so the same stock is never deducted twice).
+function getPoPendingExtrusionRows(){
+    const shipMap=new Map();
+    (shipmentList||[]).forEach(s=>{
+        const k=`${String(s.poNumber).trim()}_${String(s.profile).trim()}_${cleanLen(s.length)}`;
+        shipMap.set(k,(shipMap.get(k)||0)+(Number(s.shippedQty)||0));
+    });
+    const lines=[];
+    (masterData||[]).forEach(item=>{
+        let unshipped=0;
+        (poList||[]).forEach(po=>{
+            if(String(po.profile).trim()===String(item.profile).trim()&&cleanLen(po.length)===cleanLen(item.length)){
+                const shipped=shipMap.get(`${String(po.poNumber).trim()}_${String(po.profile).trim()}_${cleanLen(po.length)}`)||0;
+                unshipped+=Math.max(0,(Number(po.orderQty)||0)-shipped);
+            }
+        });
+        const productionStock=(Number(item.cutQty)||0)+(Number(item.punchQty)||0)+(Number(item.wrapQty)||0)+(Number(item.boxQty)||0)+(Number(item.crateQty)||0);
+        const pendingPcs=Math.max(0,unshipped-productionStock);
+        if(pendingPcs<=0)return;
+        const plan=getExtrusionPlan(item.profile,item.itemCode,item.length,pendingPcs);
+        if(!plan.exLength||!plan.pcsPerEx)return;
+        lines.push({
+            key:`${String(item.profile).trim()}|${String(item.itemCode||'').trim()}|${cleanLen(item.length)}`,
+            profile:String(item.profile).trim(),itemCode:String(item.itemCode||'').trim(),
+            cutLength:cleanLen(item.length),exLength:extrusionLen(plan.exLength),
+            pendingPcs,requiredExtrusions:Number(plan.requiredExtrusions)||0
+        });
+    });
+    const groups=new Map();
+    lines.forEach(r=>{
+        const k=`${r.profile}|${r.exLength}`;
+        if(!groups.has(k))groups.set(k,{profile:r.profile,exLength:r.exLength,required:0});
+        groups.get(k).required+=r.requiredExtrusions;
+    });
+    const stockMap=new Map();
+    try{
+        (typeof extrusionStockSummary==='function'?extrusionStockSummary():[]).forEach(g=>{
+            stockMap.set(`${String(g.profile||'').trim()}|${extrusionLen(g.exLength)}`,Math.max(0,Number(g.stock)||0));
+        });
+    }catch(e){console.warn('Pending PO extrusion stock could not be read:',e);}
+    // Allocate the physical extrusion stock once per group, in stable cut-length order.
+    const remaining=new Map();
+    groups.forEach((g,k)=>remaining.set(k,stockMap.get(k)||0));
+    lines.sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})
+        ||a.exLength-b.exLength||a.cutLength.localeCompare(b.cutLength,undefined,{numeric:true})
+        ||a.itemCode.localeCompare(b.itemCode,undefined,{numeric:true}));
+    const result=new Map();
+    lines.forEach(r=>{
+        const groupKey=`${r.profile}|${r.exLength}`;
+        const available=remaining.get(groupKey)||0;
+        const used=Math.min(available,r.requiredExtrusions);
+        remaining.set(groupKey,Math.max(0,available-used));
+        result.set(r.key,{...r,stockAllocated:used,pendingExtrusions:Math.max(0,r.requiredExtrusions-used)});
+    });
+    return {byLine:result,groups,stockMap};
+}
+
 function renderBalanceWorkTable() {
     try {
         const tbody = document.getElementById('balanceWorkTableBody'); if(!tbody) return;
@@ -4423,11 +4484,12 @@ function renderBalanceWorkTable() {
         const activePlMap = getActivePlBalanceMap();
         const filterMode = getPlBalanceFilterValue('balancePlFilter');
         const poMode = isProductionOrderBalanceMode(filterMode);
+        const pendingExtrusionRows = getPoPendingExtrusionRows().byLine;
         updateBalanceFilterInfo();
         let html = '';
         let visibleRows = 0;
         if (masterData.length === 0) {
-            html = `<tr><td colspan="14" style="color:#888;text-align:center;">No profiles available.</td></tr>`;
+            html = `<tr><td colspan="15" style="color:#888;text-align:center;">No profiles available.</td></tr>`;
         } else {
             const shipMap = new Map();
             shipmentList.forEach(s => { const k = `${String(s.poNumber).trim()}_${String(s.profile).trim()}_${cleanLen(s.length)}`; shipMap.set(k, (shipMap.get(k) || 0) + (Number(s.shippedQty)||0)); });
@@ -4468,21 +4530,23 @@ function renderBalanceWorkTable() {
                 const reqBoxes = Math.ceil(unboxedAndPendingPcs / getMasterPcsPerBox(item));
                 const cbBalance = getAvailableCardboard(item.profile, item.itemCode, item.length) - reqBoxes;
                 const cbStatusHtml = cbBalance >= 0 ? `<span style="color:var(--success-color);font-weight:800;">OK (+${cbBalance})</span>` : `<span style="color:var(--warning-color);font-weight:800;"><i class="fa-solid fa-arrow-down"></i> Short ${Math.abs(cbBalance)}</span>`;
+                const pendingExInfo=pendingExtrusionRows.get(`${String(item.profile).trim()}|${String(item.itemCode||'').trim()}|${cleanLen(item.length)}`);
+                const pendingExtrusions=poMode?(pendingExInfo?.pendingExtrusions||0):0;
                 const bal = displayBalance;
                 const balHtml = bal >= 0
                     ? `<span class="bw-badge bw-ok"><i class="fa-solid fa-check"></i> +${formatBalanceInt(bal)} <small>Pcs</small></span>`
                     : `<span class="bw-badge bw-pending-pl"><i class="fa-solid fa-arrow-down"></i> ${formatBalanceInt(Math.abs(bal))} <small>Pcs</small></span>`;
-                html += `<tr class="balance-work-row"><td class="bw-profile"><b>${item.profile}</b></td><td class="bw-item"><span>${item.itemCode || '-'}</span></td><td class="bw-length">${formatBalanceLength(item.length)} mm</td><td class="bw-length">${item.exLength ? formatBalanceLength(item.exLength) : '-'} mm</td><td><span class="bw-badge bw-ex">${formatBalanceInt(pcsPerEx)}</span></td><td><span class="bw-badge bw-stock">${formatBalanceInt(currentStockTotal)} <small>Pcs</small></span></td><td><span class="bw-badge bw-crate">${formatBalanceInt(crateQty)} <small>Pcs</small></span></td><td><span class="bw-badge bw-po">${formatBalanceInt(unshippedPoTotal)} <small>Pcs</small></span></td><td><span class="bw-badge ${poPendingQty > 0 ? 'bw-pending-po' : 'bw-ok'}">${formatBalanceInt(poPendingQty)} <small>Pcs</small></span></td><td>${balHtml}</td><td><span class="bw-badge bw-exreq">${reqEx === '-' ? '-' : formatBalanceInt(reqEx)} <small>Ex</small></span></td><td><span class="bw-badge bw-unboxed">${formatBalanceInt(unboxedAndPendingPcs)} <small>Pcs</small></span></td><td><span class="bw-badge bw-boxes">${formatBalanceInt(reqBoxes)} <small>Boxes</small></span></td><td class="bw-cardboard ${cbBalance < 0 ? 'short' : 'ok'}">${cbStatusHtml}</td></tr>`;
+                html += `<tr class="balance-work-row"><td class="bw-profile"><b>${item.profile}</b></td><td class="bw-item"><span>${item.itemCode || '-'}</span></td><td class="bw-length">${formatBalanceLength(item.length)} mm</td><td class="bw-length">${item.exLength ? formatBalanceLength(item.exLength) : '-'} mm</td><td><span class="bw-badge bw-ex">${formatBalanceInt(pcsPerEx)}</span></td><td><span class="bw-badge bw-stock">${formatBalanceInt(currentStockTotal)} <small>Pcs</small></span></td><td><span class="bw-badge bw-crate">${formatBalanceInt(crateQty)} <small>Pcs</small></span></td><td><span class="bw-badge bw-po">${formatBalanceInt(unshippedPoTotal)} <small>Pcs</small></span></td><td><span class="bw-badge ${poPendingQty > 0 ? 'bw-pending-po' : 'bw-ok'}">${formatBalanceInt(poPendingQty)} <small>Pcs</small></span></td><td>${balHtml}</td><td><span class="bw-badge bw-exreq">${reqEx === '-' ? '-' : formatBalanceInt(reqEx)} <small>Ex</small></span></td><td><span class="bw-badge ${pendingExtrusions > 0 ? 'bw-pending-po' : 'bw-ok'}">${formatBalanceInt(pendingExtrusions)} <small>Ex</small></span></td><td><span class="bw-badge bw-unboxed">${formatBalanceInt(unboxedAndPendingPcs)} <small>Pcs</small></span></td><td><span class="bw-badge bw-boxes">${formatBalanceInt(reqBoxes)} <small>Boxes</small></span></td><td class="bw-cardboard ${cbBalance < 0 ? 'short' : 'ok'}">${cbStatusHtml}</td></tr>`;
             });
         }
         if (!visibleRows && masterData.length) {
-            html = `<tr><td colspan="14" style="color:#64748b;text-align:center;padding:24px;font-weight:700;"><i class="fa-solid fa-circle-check" style="color:#10b981;margin-right:6px;"></i>No records match this balance filter.</td></tr>`;
+            html = `<tr><td colspan="15" style="color:#64748b;text-align:center;padding:24px;font-weight:700;"><i class="fa-solid fa-circle-check" style="color:#10b981;margin-right:6px;"></i>No records match this balance filter.</td></tr>`;
         }
         tbody.innerHTML = html;
     } catch(e) { console.error('Balance Work render error:',e); }
 }
 
-function buildActiveBalanceWorkExportData() {
+function buildActiveBalanceWorkExportData(includeExtrusionPending=false) {
     ensurePackingSelection();
     const activePlMap = getActivePlBalanceMap();
     const mode = getPlBalanceFilterValue('balancePlFilter');
@@ -4517,17 +4581,24 @@ function buildActiveBalanceWorkExportData() {
         const cb=getAvailableCardboard(item.profile,item.itemCode,item.length)-reqBoxes;
         out.push({'Profile':item.profile,'Item Code':item.itemCode||'-','Cut L (mm)':item.length,'Ex L (mm)':item.exLength||'-','Pcs / Ex':pcsPerEx,'WIP+Box Stock':stock,'Crate Qty':crate,'Unshipped PO':unshipped,'PO Pending':Math.max(0,unshipped-(stock+crate)),'PL Balance':balance,'Req. Extrusions':reqEx,'Unboxed Pcs':unboxed,'Req. Boxes':reqBoxes,'Cardboard Bal':cb>=0?`OK (+${cb})`:`Short ${Math.abs(cb)}`});
     });
+    if(includeExtrusionPending){
+        const pendingMap=getPoPendingExtrusionRows().byLine;
+        out.forEach(row=>{
+            const k=`${String(row['Profile']).trim()}|${String(row['Item Code']||'').trim()}|${cleanLen(row['Cut L (mm)'])}`;
+            row['Pending Extrusion']=pendingMap.get(k)?.pendingExtrusions||0;
+        });
+    }
     return out;
 }
 
 function exportBalanceWorkExcel() {
-    const data=buildActiveBalanceWorkExportData();
+    const data=buildActiveBalanceWorkExportData(true);
     if(!data.length) return showToast('No Balance Work data to export!','warning');
     const modeText=document.getElementById('balancePlFilter')?.selectedOptions?.[0]?.text||'All';
     exportTableToExcel(data,'AIS_Balance_Work','Balance Work - '+modeText);
 }
 window.exportBalanceWorkPdf=function(){
-    const data=buildActiveBalanceWorkExportData();
+    const data=buildActiveBalanceWorkExportData(true);
     if(!data.length) return showToast('No Balance Work data to print!','warning');
     const modeText=document.getElementById('balancePlFilter')?.selectedOptions?.[0]?.text||'All';
     const title=isProductionOrderBalanceMode(getPlBalanceFilterValue('balancePlFilter'))?'AIS Tracker - Balance Work (Production Orders)':'AIS Tracker - Balance Work (Active PL)';
@@ -7998,8 +8069,7 @@ async function processPlExcelUpload() {
   const normalizeHeader=h=>{
     const raw=String(h??'').replace(/\uFEFF/g,'').trim().toLowerCase();
     const c=raw.replace(/[^a-z0-9]/g,'');
-    // AIS source workbooks use "Crate number", "Crate No", or abbreviated "No.".
-    if(['#','no.','no','cratenumber','crateno','crateid','crate'].includes(raw)||['no','cratenumber','crateno','crateid'].includes(c)) return 'crateno';
+    if(['#','cratenumber','crateno','crateid','crate'].includes(raw)||['cratenumber','crateno','crateid'].includes(c)) return 'crateno';
     if(['profileno','profile','profilecode'].includes(c)) return 'profile';
     if(['itemcode','item','itemnumber','itemno','itemnumbercode'].includes(c)) return 'itemcode';
     if(['length','profilelength','lengthmm','lengthinmm'].includes(c)) return 'length';
@@ -12108,7 +12178,7 @@ let extrusionStockMovementsLoaded=false;
 let extrusionCutUsage=[];
 let extrusionCutUsageLoaded=false;
 let extrusionCutUsageLoading=false;
-function switchExtrusionSubTab(id,btn){document.querySelectorAll('.extrusion-sub-content').forEach(x=>x.style.display='none');document.querySelectorAll('.extrusion-sub-btn').forEach(x=>x.classList.remove('active'));const el=document.getElementById(id);if(el)el.style.display='block';if(btn)btn.classList.add('active');if(id==='exInSubTab'){populateExtrusionReceiptPOs();renderExtrusionPoTable();populateExtrusionReceiptProfiles();}if(id==='exPlantInSubTab'){populatePlantExtrusionProfiles();renderPlantExtrusionInHistory();}if(id==='exStockSubTab'){renderExtrusionStockTable();renderExtrusionStockMovementHistory();}if(id==='exCurrentPlSubTab')renderCurrentPlExtrusionRequirement(false);if(id==='exCutUsageSubTab')renderExtrusionCutUsageHistory();}
+function switchExtrusionSubTab(id,btn){document.querySelectorAll('.extrusion-sub-content').forEach(x=>x.style.display='none');document.querySelectorAll('.extrusion-sub-btn').forEach(x=>x.classList.remove('active'));const el=document.getElementById(id);if(el)el.style.display='block';if(btn)btn.classList.add('active');if(id==='exInSubTab'){populateExtrusionReceiptPOs();renderExtrusionPoTable();populateExtrusionReceiptProfiles();}if(id==='exPlantInSubTab'){populatePlantExtrusionProfiles();renderPlantExtrusionInHistory();}if(id==='exStockSubTab'){renderExtrusionStockTable();renderExtrusionStockMovementHistory();}if(id==='exCurrentPlSubTab')renderCurrentPlExtrusionRequirement(false);if(id==='exAllPoPendingSubTab')renderAllPoPendingExtrusion(false);if(id==='exCutUsageSubTab')renderExtrusionCutUsageHistory();}
 function extrusionLen(v){const n=Number(String(v??'').replace(/mm/gi,'').trim());return Number.isFinite(n)&&n>0?n:0;}
 function extrusionMasterRows(){return (masterData||[]).filter(m=>String(m.profile||'').trim()&&extrusionLen(m.exLength)>0);}
 function extrusionRequiredByPo(){
@@ -12780,6 +12850,53 @@ window.renderCurrentPlExtrusionRequirement=function(showToastAfter=false){
 function currentPlExtrusionExportRows(){const {rows,active}=window.getCurrentPlExtrusionRequirementRows();const data=rows.map(r=>({'Profile':r.profile,'Extrusion Length (mm)':r.exLength,'Required Extrusion':r.required,'Available Stock Extrusion':r.available,'Short Extrusion':r.shortage,'Status':r.status,'Current PL PCS':r.currentPlPcs,'Cut Lengths (mm)':[...r.cutLengths].sort((a,b)=>a-b).join(', ')}));if(data.length){data.push({'Profile':'TOTAL','Extrusion Length (mm)':'','Required Extrusion':rows.reduce((s,r)=>s+r.required,0),'Available Stock Extrusion':rows.reduce((s,r)=>s+r.available,0),'Short Extrusion':rows.reduce((s,r)=>s+r.shortage,0),'Status':'','Current PL PCS':rows.reduce((s,r)=>s+r.currentPlPcs,0),'Cut Lengths (mm)':''});}return {data,active,rows};}
 window.exportCurrentPlExtrusionExcel=function(){const {data,active,rows}=currentPlExtrusionExportRows();if(!rows.length)return showToast('No Current PL extrusion rows to export.','warning');exportTableToExcel(data,`AIS_Current_PL_Extrusion_${String(active.container||'PL').replace(/\s+/g,'_')}`,'Current PL Extrusion');};
 window.exportCurrentPlExtrusionPdf=function(){const {data,active,rows}=currentPlExtrusionExportRows();if(!rows.length)return showToast('No Current PL extrusion rows to export.','warning');exportDataToPdf(data,'AIS_Current_PL_Extrusion','AIS Tracker — Current PL Extrusion Requirement',`${active.month||''} • ${active.container||''} • Required: ${rows.reduce((s,r)=>s+r.required,0)} • Available: ${rows.reduce((s,r)=>s+r.available,0)} • Short: ${rows.reduce((s,r)=>s+r.shortage,0)}`);};
+
+
+function getAllPoPendingExtrusionReportRows(){
+    const calc=getPoPendingExtrusionRows();
+    const rows=[];
+    calc.groups.forEach((g,key)=>{
+        const matching=[...calc.byLine.values()].filter(r=>`${r.profile}|${r.exLength}`===key);
+        const pendingPcs=matching.reduce((sum,r)=>sum+(Number(r.pendingPcs)||0),0);
+        const required=Math.max(0,Number(g.required)||0);
+        const available=Math.max(0,Number(calc.stockMap.get(key))||0);
+        const pending=Math.max(0,required-available);
+        rows.push({profile:g.profile,exLength:g.exLength,pendingPcs,required,available,pending,status:pending>0?'SHORT':'READY'});
+    });
+    return rows.sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})||a.exLength-b.exLength);
+}
+function renderAllPoPendingExtrusion(showToastAfter=false){
+    const rows=getAllPoPendingExtrusionReportRows();
+    const required=rows.reduce((a,r)=>a+r.required,0),available=rows.reduce((a,r)=>a+r.available,0),pending=rows.reduce((a,r)=>a+r.pending,0);
+    const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=Number(v||0).toLocaleString();};
+    set('exAllPoRequired',required);set('exAllPoAvailable',available);set('exAllPoPending',pending);set('exAllPoLines',rows.length);
+    const notice=document.getElementById('exAllPoPendingNotice');
+    if(notice){
+        const messages=[];
+        if(!extrusionReceiptsLoaded||!extrusionStockMovementsLoaded||!extrusionCutUsageLoaded)messages.push('Extrusion stock ledger is not fully loaded. Verify the V261 additive SQL migration and refresh before relying on stock availability.');
+        notice.style.display=messages.length?'block':'none';
+        notice.innerHTML=messages.map(m=>`<div><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(m)}</div>`).join('');
+    }
+    const body=document.getElementById('exAllPoPendingBody'),foot=document.getElementById('exAllPoPendingFoot');
+    if(body)body.innerHTML=rows.length?rows.map(r=>`<tr><td><b>${escapeHtml(r.profile)}</b></td><td>${r.exLength.toLocaleString()} mm</td><td>${r.pendingPcs.toLocaleString()}</td><td><b>${r.required.toLocaleString()}</b></td><td>${r.available.toLocaleString()}</td><td><span class="ex-current-short ${r.pending>0?'is-short':'is-ok'}">${r.pending.toLocaleString()}</span></td><td><span class="ex-status ${r.pending>0?'short':'complete'}">${r.pending>0?'PENDING':'READY'}</span></td></tr>`).join(''):`<tr><td colspan="7" style="text-align:center;padding:22px;color:var(--text-muted);font-weight:700;">No pending Production Order extrusion requirements found.</td></tr>`;
+    if(foot)foot.innerHTML=rows.length?`<tr><th colspan="2" style="text-align:right">TOTAL</th><th>${rows.reduce((a,r)=>a+r.pendingPcs,0).toLocaleString()}</th><th>${required.toLocaleString()}</th><th>${available.toLocaleString()}</th><th>${pending.toLocaleString()}</th><th>${pending?'PENDING':'READY'}</th></tr>`:'';
+    if(showToastAfter)showToast('All Production Order extrusion requirements refreshed.','success');
+    return rows;
+}
+function exportAllPoPendingExtrusionExcel(){
+    const rows=getAllPoPendingExtrusionReportRows();
+    if(!rows.length)return showToast('No All PO pending extrusion rows to export.','warning');
+    const data=rows.map(r=>({'Profile':r.profile,'Extrusion Length (mm)':r.exLength,'Pending PO PCS':r.pendingPcs,'Required PO Extrusions':r.required,'Available Stock Extrusion':r.available,'Pending Extrusion':r.pending,'Status':r.status}));
+    data.push({'Profile':'TOTAL','Extrusion Length (mm)':'','Pending PO PCS':rows.reduce((a,r)=>a+r.pendingPcs,0),'Required PO Extrusions':rows.reduce((a,r)=>a+r.required,0),'Available Stock Extrusion':rows.reduce((a,r)=>a+r.available,0),'Pending Extrusion':rows.reduce((a,r)=>a+r.pending,0),'Status':''});
+    exportTableToExcel(data,'AIS_All_PO_Pending_Extrusion','All PO Pending Extrusion');
+}
+function exportAllPoPendingExtrusionPdf(){
+    const rows=getAllPoPendingExtrusionReportRows();
+    if(!rows.length)return showToast('No All PO pending extrusion rows to print.','warning');
+    const data=rows.map(r=>({'Profile':r.profile,'Extrusion Length (mm)':r.exLength,'Pending PO PCS':r.pendingPcs,'Required PO Extrusions':r.required,'Available Stock Extrusion':r.available,'Pending Extrusion':r.pending,'Status':r.status}));
+    data.push({'Profile':'TOTAL','Extrusion Length (mm)':'','Pending PO PCS':rows.reduce((a,r)=>a+r.pendingPcs,0),'Required PO Extrusions':rows.reduce((a,r)=>a+r.required,0),'Available Stock Extrusion':rows.reduce((a,r)=>a+r.available,0),'Pending Extrusion':rows.reduce((a,r)=>a+r.pending,0),'Status':''});
+    exportDataToPdf(data,'AIS_All_PO_Pending_Extrusion','AIS Tracker — All Production Orders Pending Extrusion','All open Production Orders • All profiles • Physical extrusion stock deducted');
+}
 
 async function refreshExtrusionCutUsageHistory(){await loadExtrusionReceipts(false);await loadExtrusionCutUsage();renderExtrusionStockTable();renderExtrusionCutUsageHistory();showToast('Extrusion Cut Usage History refreshed.','success');}
 function renderExtrusionCutUsageHistory(){
