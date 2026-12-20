@@ -268,3 +268,10 @@ html, body {
 
 /* AIS Tracker safe-final additions: pending PO extrusion visibility */
 .ex-po-pending-value{display:inline-flex;align-items:center;justify-content:center;min-width:42px;padding:4px 9px;border-radius:999px;background:#fff1e6;color:#b45309;font-weight:900;font-variant-numeric:tabular-nums}
+
+/* Team A/B/C monthly report date and process filters */
+.team-month-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:10px 0 12px;border:1px solid var(--border-color,#d8e3e8);border-radius:10px;background:var(--surface-color,rgba(15,118,110,.035))}
+.team-month-filters label{display:flex;flex-direction:column;gap:5px;min-width:155px;color:var(--text-muted);font-size:11px;font-weight:800}
+.team-month-filters label i{margin-right:4px;color:var(--primary-color,#0f766e)}
+.team-month-filters select{min-height:34px;padding:6px 10px;border:1px solid var(--border-color,#cbd5e1);border-radius:7px;background:var(--card-bg,#fff);color:var(--text-color,#183447);font:inherit;font-weight:700}
+@media(max-width:640px){.team-month-filters{align-items:stretch}.team-month-filters label{min-width:100%;width:100%}.team-month-filters button{width:100%}}
