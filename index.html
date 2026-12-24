@@ -28,7 +28,7 @@
       }
     });
   </script>
-  <link rel="stylesheet" href="style.css?v=20261219-safe-final-1">
+  <link rel="stylesheet" href="style.css?v=20261224-total-po-plan">
 
 <style id="ais-nav-v9-theme">
   body{font-family:"Inter","Plus Jakarta Sans",system-ui,sans-serif;}
@@ -652,8 +652,74 @@
 <div class="form-grid stock-filter-toolbar" style="margin-bottom: 14px; background: var(--emerald-light); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--emerald-border);"><div class="form-group" style="max-width: 250px;"><label style="color: var(--primary-dark); font-weight: 700;"><i class="fa-solid fa-filter"></i> 1. Select Profile:</label><select id="stockFilterProfile" onchange="onStockProfileFilterChange()"><option value="">-- All Profiles --</option></select></div><div class="form-group" style="max-width: 250px;"><label style="color: var(--primary-dark); font-weight: 700;"><i class="fa-solid fa-magnifying-glass"></i> 2. Select Item Code:</label><select id="stockFilterItemCode" onchange="renderProfileSummaryTable()"><option value="">-- All Item Codes --</option></select></div></div><div class="table-container"><table><thead><tr><th style="width: 65px;">Profile</th><th style="width: 110px;">Item Code</th><th style="width: 75px;">Length</th><th style="width: 65px;">Unit Wt</th><th>Cut Stock</th><th>Punch Stock</th><th>Wrap Stock</th><th>Box Stock (Pcs)</th><th style="background: linear-gradient(180deg, #059669 0%, #047857 100%); color:#fff;">Packed Boxes</th><th style="background: linear-gradient(180deg, #b45309 0%, #d97706 100%);">Crate Stock</th><th style="background: linear-gradient(180deg, #022c22 0%, #064e3b 100%);">Total Stock (Pcs/kg)</th><th style="width: 70px;">Action</th></tr></thead><tbody id="profileSummaryTableBody"></tbody></table></div></div></div>
 
     <!-- Balance Work Tab -->
-    <div id="balanceWorkTab" class="tab-content"><div class="card"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;"><h3 style="margin:0;"><i class="fa-solid fa-scale-balanced"></i> Balance Work & Pending Production Analysis</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-accent" onclick="exportBalanceWorkExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button><button class="btn" style="background:#dc2626;color:#fff;" onclick="exportBalanceWorkPdf()"><i class="fa-solid fa-file-pdf"></i> PDF</button></div></div><div class="balance-filterbar"><div><label><i class="fa-solid fa-filter"></i> PL Balance Filter</label><select id="balancePlFilter" onchange="renderBalanceWorkTable()"><option value="all">All Active PL Lines</option><option value="pending">Pending PL Balance Only</option><option value="available">Available Balance Only</option><option value="all_po">All Production Orders</option><option value="pending_po">Pending Production Order Balance</option><option value="available_po">Available Production Order Balance</option></select></div><div class="balance-filter-info" id="balancePlFilterInfo">Active PL balance is calculated from the latest active Packing List.</div></div><div class="table-container balance-work-container"><table id="balanceWorkTable" class="balance-work-table"><thead><tr><th>Profile</th><th>Item Code</th><th>Cut Length</th><th>Ex Length</th><th>Pcs / Ex</th><th>WIP + Box</th><th>Crate</th><th>Unshipped PO</th><th style="background: linear-gradient(180deg, #9f1239 0%, #e11d48 100%); color: #fff;">PO Pending</th><th style="background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%); color: #fff;">PL Balance</th><th style="background: var(--primary-dark); color: #fff;">Req. Extrusions</th><th style="background: linear-gradient(180deg,#9f1239 0%,#e11d48 100%);color:#fff;">Pending Extrusion</th><th style="background: #0369a1; color: #fff;">Unboxed</th><th style="background: #b45309; color: #fff;">Req. Boxes</th><th style="background: #047857; color: #fff;">Cardboard</th></tr></thead><tbody id="balanceWorkTableBody"></tbody></table></div></div></div>
-    
+    <div id="balanceWorkTab" class="tab-content">
+      <div class="balance-work-subnav" role="tablist" aria-label="Balance Work reports">
+        <button type="button" class="balance-work-subnav-btn active" onclick="switchBalanceWorkSubTab('balanceWorkMainSubTab',this)"><i class="fa-solid fa-scale-balanced"></i> Balance Work</button>
+        <button type="button" class="balance-work-subnav-btn" onclick="switchBalanceWorkSubTab('totalPoProductionSubTab',this)"><i class="fa-solid fa-list-check"></i> Total PO Process Balance</button>
+      </div>
+      <section id="balanceWorkMainSubTab" class="balance-work-subtab">
+<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;"><h3 style="margin:0;"><i class="fa-solid fa-scale-balanced"></i> Balance Work & Pending Production Analysis</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-accent" onclick="exportBalanceWorkExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button><button class="btn" style="background:#dc2626;color:#fff;" onclick="exportBalanceWorkPdf()"><i class="fa-solid fa-file-pdf"></i> PDF</button></div></div><div class="balance-filterbar"><div><label><i class="fa-solid fa-filter"></i> PL Balance Filter</label><select id="balancePlFilter" onchange="renderBalanceWorkTable()"><option value="all">All Active PL Lines</option><option value="pending">Pending PL Balance Only</option><option value="available">Available Balance Only</option><option value="all_po">All Production Orders</option><option value="pending_po">Pending Production Order Balance</option><option value="available_po">Available Production Order Balance</option></select></div><div class="balance-filter-info" id="balancePlFilterInfo">Active PL balance is calculated from the latest active Packing List.</div></div><div class="table-container balance-work-container"><table id="balanceWorkTable" class="balance-work-table"><thead><tr><th>Profile</th><th>Item Code</th><th>Cut Length</th><th>Ex Length</th><th>Pcs / Ex</th><th>WIP + Box</th><th>Crate</th><th>Unshipped PO</th><th style="background: linear-gradient(180deg, #9f1239 0%, #e11d48 100%); color: #fff;">PO Pending</th><th style="background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%); color: #fff;">PL Balance</th><th style="background: var(--primary-dark); color: #fff;">Req. Extrusions</th><th style="background: linear-gradient(180deg,#9f1239 0%,#e11d48 100%);color:#fff;">Pending Extrusion</th><th style="background: #0369a1; color: #fff;">Unboxed</th><th style="background: #b45309; color: #fff;">Req. Boxes</th><th style="background: #047857; color: #fff;">Cardboard</th></tr></thead><tbody id="balanceWorkTableBody"></tbody></table></div></div>
+      </section>
+
+      <section id="totalPoProductionSubTab" class="balance-work-subtab" style="display:none">
+        <div class="card total-po-card">
+          <div class="total-po-heading">
+            <div>
+              <h3><i class="fa-solid fa-list-check"></i> Total Production Order — Process Balance Plan</h3>
+              <p>All unshipped Production Orders grouped by Profile, Item Code and Length. Process quantities include the work waiting at each stage.</p>
+            </div>
+            <div class="total-po-actions">
+              <button type="button" class="btn btn-accent" onclick="renderTotalPoProductionPlan(true)"><i class="fa-solid fa-rotate"></i> Refresh</button>
+              <button type="button" class="btn" onclick="exportTotalPoProductionPlanExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+              <button type="button" class="btn" style="background:#dc2626;color:#fff" onclick="exportTotalPoProductionPlanPdf()"><i class="fa-solid fa-file-pdf"></i> PDF / Print</button>
+            </div>
+          </div>
+          <div class="total-po-filterbar">
+            <label for="totalPoProfileFilter"><i class="fa-solid fa-filter"></i> Profile Filter</label>
+            <select id="totalPoProfileFilter" onchange="renderTotalPoProductionPlan(false)">
+              <option value="">All Profiles</option>
+            </select>
+            <span id="totalPoFilterCaption">All profiles · All unshipped Production Orders</span>
+          </div>
+          <div class="total-po-kpis">
+            <div class="total-po-kpi kpi-po"><small>Total PO Balance</small><b id="totalPoKpiBalance">0 PCS</b><span id="totalPoKpiBalanceKg">0.00 kg</span></div>
+            <div class="total-po-kpi kpi-cut"><small>Pending Cut</small><b id="totalPoKpiCut">0 PCS</b><span id="totalPoKpiCutKg">0.00 kg</span></div>
+            <div class="total-po-kpi kpi-punch"><small>Pending Punch</small><b id="totalPoKpiPunch">0 PCS</b><span id="totalPoKpiPunchKg">0.00 kg</span></div>
+            <div class="total-po-kpi kpi-wrap"><small>Pending Wrapping</small><b id="totalPoKpiWrap">0 PCS</b><span id="totalPoKpiWrapKg">0.00 kg</span></div>
+            <div class="total-po-kpi kpi-box"><small>Pending Box</small><b id="totalPoKpiBox">0 PCS</b><span id="totalPoKpiBoxKg">0.00 kg</span></div>
+            <div class="total-po-kpi kpi-complete"><small>Complete (Box + Crate)</small><b id="totalPoKpiComplete">0 PCS</b><span id="totalPoKpiCompleteKg">0.00 kg</span></div>
+          </div>
+          <div id="totalPoWeightNotice" class="total-po-weight-notice" style="display:none"></div>
+          <div class="table-container total-po-table-wrap">
+            <table class="total-po-table">
+              <thead>
+                <tr>
+                  <th>Profile</th><th>Item Code</th><th>Length (mm)</th>
+                  <th class="po-col">PO Balance<br><small>PCS / KG</small></th>
+                  <th class="cut-col">Pending Cut<br><small>PCS / KG</small></th>
+                  <th class="punch-col">Pending Punch<br><small>PCS / KG</small></th>
+                  <th class="wrap-col">Pending Wrapping<br><small>PCS / KG</small></th>
+                  <th class="box-col">Pending Box<br><small>PCS / KG</small></th>
+                  <th class="complete-col">Complete<br><small>Box + Crate · PCS / KG</small></th>
+                </tr>
+              </thead>
+              <tbody id="totalPoProductionBody"><tr><td colspan="9">Refresh to calculate total PO process balances.</td></tr></tbody>
+              <tfoot id="totalPoProductionFoot"></tfoot>
+            </table>
+          </div>
+          <p class="total-po-footnote"><i class="fa-solid fa-circle-info"></i>
+            Pending Cut = PO Balance − (Cut + Punch + Wrapping + Box + Crate).
+            Pending Punch = PO Balance − (Punch + Wrapping + Box + Crate).
+            Pending Wrapping = PO Balance − (Wrapping + Box + Crate).
+            Pending Box = PO Balance − (Box + Crate).
+            Complete = Box + Crate. Negative pending values are shown as zero.
+            Weight = PCS × Master Catalog unit weight.
+          </p>
+        </div>
+      </section>
+
+    </div>
+
     <!-- NEXT PL PLANNING TAB -->
 
     <!-- OUTSOURCE FABRICATION TRACKER -->
@@ -1494,7 +1560,7 @@
 
 <link rel="stylesheet" href="theme-professional-v5.css?v=5.0.0-20261210">
 <link rel="stylesheet" href="theme-professional-v5-1.css?v=5.2.0-20261210">
-<script src="script.js?v=20261219-safe-final-1"></script>
+<script src="script.js?v=20261224-total-po-plan"></script>
 
 <script>
 (function(){
@@ -1551,7 +1617,7 @@ document.addEventListener('DOMContentLoaded',()=>{const h=document.getElementByI
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('ppContView');if(v)v.addEventListener('change',()=>{if(typeof ppSmartRenderContainer==='function')ppSmartRenderContainer();});});
 </script>
 
-<link rel="stylesheet" href="theme-alumex-v6.css?v=6.1.0-safe-final-1">
+<link rel="stylesheet" href="theme-alumex-v6.css?v=20261224-total-po-plan">
 
 </body>
 </html>

@@ -275,3 +275,42 @@ html, body {
 .team-month-filters label i{margin-right:4px;color:var(--primary-color,#0f766e)}
 .team-month-filters select{min-height:34px;padding:6px 10px;border:1px solid var(--border-color,#cbd5e1);border-radius:7px;background:var(--card-bg,#fff);color:var(--text-color,#183447);font:inherit;font-weight:700}
 @media(max-width:640px){.team-month-filters{align-items:stretch}.team-month-filters label{min-width:100%;width:100%}.team-month-filters button{width:100%}}
+
+
+/* Total PO Process Balance sub-tab — visual-only additions */
+.balance-work-subnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:9px 10px;border:1px solid var(--border-color,#d6e3e7);border-radius:12px;background:var(--surface-color,rgba(15,118,110,.045))}
+.balance-work-subnav-btn{display:inline-flex;align-items:center;gap:7px;padding:10px 15px;border:1px solid var(--border-color,#cbd5e1);border-radius:9px;background:var(--card-bg,#fff);color:var(--text-color,#244052);font-weight:800;cursor:pointer;transition:all .18s ease}
+.balance-work-subnav-btn:hover{border-color:#0f766e;transform:translateY(-1px)}
+.balance-work-subnav-btn.active{background:linear-gradient(120deg,#075466,#0f8a78);border-color:#0f766e;color:#fff;box-shadow:0 5px 14px rgba(15,118,110,.18)}
+.total-po-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.total-po-heading h3{margin:0 0 5px;color:var(--primary-dark,#12445a);font-size:17px}
+.total-po-heading p{margin:0;color:var(--text-muted);font-size:11px;max-width:760px;line-height:1.5}
+.total-po-actions{display:flex;gap:7px;flex-wrap:wrap}
+.total-po-filterbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 13px;margin:10px 0 14px;border:1px solid #b8ddd7;border-radius:10px;background:linear-gradient(100deg,rgba(13,148,136,.08),rgba(59,130,246,.045))}
+.total-po-filterbar label{font-size:11px;font-weight:900;color:#0f5960}
+.total-po-filterbar select{min-width:180px;padding:8px 11px;border:1px solid #b8cbd2;border-radius:8px;background:var(--card-bg,#fff);color:var(--text-color,#17384a);font-weight:800}
+.total-po-filterbar span{margin-left:auto;color:var(--text-muted);font-size:11px;font-weight:700}
+.total-po-kpis{display:grid;grid-template-columns:repeat(3,minmax(145px,1fr));gap:9px;margin:0 0 14px}
+.total-po-kpi{padding:12px 13px;border:1px solid var(--border-color,#d8e3e8);border-top:4px solid #0f766e;border-radius:10px;background:var(--card-bg,#fff);display:flex;flex-direction:column;gap:4px;min-width:0}
+.total-po-kpi small{font-size:10px;color:var(--text-muted);font-weight:800}
+.total-po-kpi b{font-size:19px;color:var(--text-color,#17384a);font-weight:950;font-variant-numeric:tabular-nums}
+.total-po-kpi span{font-size:11px;color:var(--text-muted);font-weight:800}
+.total-po-kpi.kpi-po{border-top-color:#2563eb}.total-po-kpi.kpi-cut{border-top-color:#d97706}.total-po-kpi.kpi-punch{border-top-color:#7c3aed}.total-po-kpi.kpi-wrap{border-top-color:#0891b2}.total-po-kpi.kpi-box{border-top-color:#c2410c}.total-po-kpi.kpi-complete{border-top-color:#059669}
+.total-po-table-wrap{border:1px solid var(--border-color,#d8e3e8);border-radius:10px}
+.total-po-table{width:100%;min-width:1120px;border-collapse:separate;border-spacing:0;font-size:11px}
+.total-po-table th{position:sticky;top:0;padding:10px 8px;color:#fff;text-align:center;white-space:nowrap;background:#155e75;border-right:1px solid rgba(255,255,255,.15)}
+.total-po-table th small{font-size:9px;opacity:.86}
+.total-po-table th.po-col{background:#1d4ed8}.total-po-table th.cut-col{background:#b45309}.total-po-table th.punch-col{background:#6d28d9}.total-po-table th.wrap-col{background:#0e7490}.total-po-table th.box-col{background:#c2410c}.total-po-table th.complete-col{background:#047857}
+.total-po-table td{padding:8px 7px;text-align:center;border-right:1px solid var(--border-color,#dbe4e8);border-bottom:1px solid var(--border-color,#dbe4e8);white-space:nowrap;color:var(--text-color,#263d4b);font-weight:700}
+.total-po-table tbody tr:nth-child(even){background:rgba(148,163,184,.075)}
+.total-po-table tbody tr:hover{background:rgba(20,184,166,.09)}
+.total-po-table tfoot th{background:#123f50;padding:9px 6px}
+.total-po-qty{display:inline-block;padding:5px 8px;border-radius:7px;font-weight:950;font-size:11px;font-variant-numeric:tabular-nums}
+.total-po-qty small{font-size:8px;font-weight:800}
+.total-po-qty.po{background:#dbeafe;color:#1d4ed8}.total-po-qty.cut{background:#ffedd5;color:#9a3412}.total-po-qty.punch{background:#ede9fe;color:#6d28d9}.total-po-qty.wrap{background:#cffafe;color:#0e7490}.total-po-qty.box{background:#fee2e2;color:#b91c1c}.total-po-qty.complete{background:#d1fae5;color:#047857}
+.total-po-kg{display:block;margin-top:3px;font-size:9px;color:var(--text-muted);font-weight:800}
+.total-po-profile{display:inline-block;min-width:42px;padding:5px 7px;border-radius:7px;background:rgba(15,118,110,.11);color:#0f766e}
+.total-po-empty{padding:24px!important;text-align:center!important;color:var(--text-muted)!important}
+.total-po-weight-notice{padding:9px 12px;margin:0 0 10px;border:1px solid #f3d08b;border-radius:8px;background:#fff7e6;color:#92400e;font-size:11px;font-weight:700}
+.total-po-footnote{margin:12px 2px 0;color:var(--text-muted);font-size:10px;line-height:1.6}
+@media(max-width:760px){.total-po-kpis{grid-template-columns:repeat(2,minmax(130px,1fr))}.total-po-filterbar span{width:100%;margin-left:0}.total-po-actions{width:100%}.total-po-actions .btn{flex:1}}

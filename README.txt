@@ -1,13 +1,27 @@
-AIS Tracker — Team Production Filter Update
+AIS Tracker - Total PO Process Balance Update
 
-Update:
-- Production > Team Plan vs Actual > Team A, Team B and Team C monthly tables now have independent Date and Process filters.
-- Process options: Cut, Punch, Wrapping.
-- Each table's filtered footer totals update with the selected filters.
-- Clear filters resets that team's table only.
-- Existing records, database tables and other pages are not changed by this UI-only update.
+New Balance Work sub-tab:
+- Total PO Process Balance
+- Profile filter
+- PO Balance, Pending Cut, Pending Punch, Pending Wrapping, Pending Box, Complete (Box + Crate)
+- Each quantity is shown in PCS and KG
+- Excel export and PDF / Print export
+
+Formulas:
+PO Balance = total PO quantity - shipped quantity
+Pending Cut = max(0, PO Balance - (Cut + Punch + Wrapping + Box + Crate))
+Pending Punch = max(0, PO Balance - (Punch + Wrapping + Box + Crate))
+Pending Wrapping = max(0, PO Balance - (Wrapping + Box + Crate))
+Pending Box = max(0, PO Balance - (Box + Crate))
+Complete = Box + Crate
+KG = PCS x Master Catalog Unit Weight
+
+Data protection:
+No Supabase tables, policies, records or historical data are modified by this UI/report addition.
+No SQL migration is included.
+If a Master Catalog unit weight is missing or invalid, PCS remains visible and KG is shown as N/A rather than estimated.
 
 Deployment:
-1. Back up the currently deployed website folder.
-2. Replace the website files with the files in this package, keeping them in the same folder.
-3. Publish using the existing hosting workflow.
+1. Back up your current website folder.
+2. Extract all files from this ZIP into the same website folder.
+3. Publish using your existing GitHub / hosting workflow.

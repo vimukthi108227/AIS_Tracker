@@ -4477,6 +4477,165 @@ function getPoPendingExtrusionRows(){
     return {byLine:result,groups,stockMap};
 }
 
+
+// Balance Work sub-tabs. The original Balance Work report remains intact.
+function switchBalanceWorkSubTab(id, button){
+  document.querySelectorAll('#balanceWorkTab .balance-work-subtab').forEach(el=>{
+    el.style.display=el.id===id?'block':'none';
+  });
+  document.querySelectorAll('#balanceWorkTab .balance-work-subnav-btn').forEach(el=>el.classList.toggle('active',el===button));
+  if(id==='totalPoProductionSubTab')renderTotalPoProductionPlan(false);
+}
+
+// Build one row per Master Catalog Profile + Item Code + Length using all open PO balances.
+function getTotalPoProductionPlanRows(){
+  const shipped=new Map();
+  (shipmentList||[]).forEach(sh=>{
+    const key=[sh.poNumber,sh.profile,cleanLen(sh.length)].map(v=>String(v??'').trim()).join('|');
+    shipped.set(key,(shipped.get(key)||0)+(Number(sh.shippedQty)||0));
+  });
+  const rows=[];
+  (masterData||[]).forEach(item=>{
+    const profile=String(item.profile??'').trim();
+    const itemCode=String(item.itemCode??'').trim();
+    const length=cleanLen(item.length);
+    if(!profile||!length)return;
+    let poBalance=0;
+    (poList||[]).forEach(po=>{
+      if(String(po.profile??'').trim()!==profile||cleanLen(po.length)!==length)return;
+      const key=[po.poNumber,po.profile,cleanLen(po.length)].map(v=>String(v??'').trim()).join('|');
+      poBalance+=Math.max(0,(Number(po.orderQty)||0)-(shipped.get(key)||0));
+    });
+    if(poBalance<=0)return;
+    const cut=Math.max(0,Number(item.cutQty)||0);
+    const punch=Math.max(0,Number(item.punchQty)||0);
+    const wrap=Math.max(0,Number(item.wrapQty)||0);
+    const box=Math.max(0,Number(item.boxQty)||0);
+    const crate=Math.max(0,Number(item.crateQty)||0);
+    const pendingCut=Math.max(0,poBalance-(cut+punch+wrap+box+crate));
+    const pendingPunch=Math.max(0,poBalance-(punch+wrap+box+crate));
+    const pendingWrap=Math.max(0,poBalance-(wrap+box+crate));
+    const pendingBox=Math.max(0,poBalance-(box+crate));
+    const complete=box+crate;
+    const unitWeight=Number(item.unitWeight)||0;
+    const weightOk=Number.isFinite(unitWeight)&&unitWeight>0;
+    const kg=qty=>weightOk?qty*unitWeight:null;
+    rows.push({
+      profile,itemCode,length,unitWeight:weightOk?unitWeight:null,
+      poBalance,poBalanceKg:kg(poBalance),
+      pendingCut,pendingCutKg:kg(pendingCut),
+      pendingPunch,pendingPunchKg:kg(pendingPunch),
+      pendingWrap,pendingWrapKg:kg(pendingWrap),
+      pendingBox,pendingBoxKg:kg(pendingBox),
+      complete,completeKg:kg(complete)
+    });
+  });
+  return rows.sort((a,b)=>a.profile.localeCompare(b.profile,undefined,{numeric:true})
+    ||a.itemCode.localeCompare(b.itemCode,undefined,{numeric:true})
+    ||a.length.localeCompare(b.length,undefined,{numeric:true}));
+}
+function totalPoFmt(n){return Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});}
+function totalPoCell(pcs,kg,kind){
+  const kgText=kg===null||kg===undefined?'Weight N/A':`${Number(kg).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} kg`;
+  return `<span class="total-po-qty ${kind}">${totalPoFmt(pcs)} <small>PCS</small></span><span class="total-po-kg">${kgText}</span>`;
+}
+function renderTotalPoProductionPlan(showToastAfter=false){
+  const select=document.getElementById('totalPoProfileFilter');
+  if(!select)return [];
+  const current=select.value;
+  const profiles=[...new Set((masterData||[]).map(m=>String(m.profile??'').trim()).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const options='<option value="">All Profiles</option>'+profiles.map(p=>`<option value="${teamPerfEscape(p)}">${teamPerfEscape(p)}</option>`).join('');
+  if(select.dataset.optionsKey!==profiles.join('|')){
+    select.innerHTML=options;select.dataset.optionsKey=profiles.join('|');
+    select.value=profiles.includes(current)?current:'';
+  }
+  const selected=select.value;
+  const allRows=getTotalPoProductionPlanRows();
+  const rows=selected?allRows.filter(r=>r.profile===selected):allRows;
+  const keys=['poBalance','pendingCut','pendingPunch','pendingWrap','pendingBox','complete'];
+  const totals=Object.fromEntries(keys.map(k=>[k,rows.reduce((sum,r)=>sum+(Number(r[k])||0),0)]));
+  const kgTotals=Object.fromEntries(keys.map(k=>{
+    const valid=rows.every(r=>r[`${k}Kg`]!==null);
+    return [k,valid?rows.reduce((sum,r)=>sum+(Number(r[`${k}Kg`])||0),0):null];
+  }));
+  const kpiIds={poBalance:'Balance',pendingCut:'Cut',pendingPunch:'Punch',pendingWrap:'Wrap',pendingBox:'Box',complete:'Complete'};
+  keys.forEach(k=>{
+    const suffix=kpiIds[k];
+    const pcsEl=document.getElementById(`totalPoKpi${suffix}`);
+    const kgEl=document.getElementById(`totalPoKpi${suffix}Kg`);
+    if(pcsEl)pcsEl.textContent=`${totalPoFmt(totals[k])} PCS`;
+    if(kgEl)kgEl.textContent=kgTotals[k]===null?'Weight N/A':`${kgTotals[k].toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} kg`;
+  });
+  const caption=document.getElementById('totalPoFilterCaption');
+  if(caption)caption.textContent=`${selected?`Profile ${selected}`:'All profiles'} · ${rows.length} profile / item / length line(s)`;
+  const body=document.getElementById('totalPoProductionBody');
+  const foot=document.getElementById('totalPoProductionFoot');
+  if(body)body.innerHTML=rows.length?rows.map(r=>`<tr>
+    <td><b class="total-po-profile">${teamPerfEscape(r.profile)}</b></td>
+    <td>${teamPerfEscape(r.itemCode||'—')}</td><td>${teamPerfEscape(r.length)}</td>
+    <td>${totalPoCell(r.poBalance,r.poBalanceKg,'po')}</td>
+    <td>${totalPoCell(r.pendingCut,r.pendingCutKg,'cut')}</td>
+    <td>${totalPoCell(r.pendingPunch,r.pendingPunchKg,'punch')}</td>
+    <td>${totalPoCell(r.pendingWrap,r.pendingWrapKg,'wrap')}</td>
+    <td>${totalPoCell(r.pendingBox,r.pendingBoxKg,'box')}</td>
+    <td>${totalPoCell(r.complete,r.completeKg,'complete')}</td>
+  </tr>`).join(''):`<tr><td colspan="9" class="total-po-empty">No unshipped Production Order balance found for this profile.</td></tr>`;
+  if(foot)foot.innerHTML=rows.length?`<tr><th colspan="3">FILTERED TOTAL · ${rows.length} LINE(S)</th>
+    <th>${totalPoCell(totals.poBalance,kgTotals.poBalance,'po')}</th>
+    <th>${totalPoCell(totals.pendingCut,kgTotals.pendingCut,'cut')}</th>
+    <th>${totalPoCell(totals.pendingPunch,kgTotals.pendingPunch,'punch')}</th>
+    <th>${totalPoCell(totals.pendingWrap,kgTotals.pendingWrap,'wrap')}</th>
+    <th>${totalPoCell(totals.pendingBox,kgTotals.pendingBox,'box')}</th>
+    <th>${totalPoCell(totals.complete,kgTotals.complete,'complete')}</th></tr>`:'';
+  const notice=document.getElementById('totalPoWeightNotice');
+  const noWeight=rows.filter(r=>r.unitWeight===null).length;
+  if(notice){
+    notice.style.display=noWeight?'block':'none';
+    notice.textContent=noWeight?`${noWeight} line(s) have no valid Master Catalog unit weight. Their PCS values are included, but KG values are marked Weight N/A rather than estimated.`:'';
+  }
+  if(showToastAfter)showToast('Total PO process balance refreshed.','success');
+  return rows;
+}
+function exportTotalPoProductionPlanExcel(){
+  const rows=renderTotalPoProductionPlan(false);
+  if(!rows.length)return showToast('No Total PO process balance rows to export.','warning');
+  const data=rows.map(r=>({
+    'Profile':r.profile,'Item Code':r.itemCode,'Length (mm)':r.length,
+    'PO Balance (PCS)':r.poBalance,'PO Balance (KG)':r.poBalanceKg??'N/A',
+    'Pending Cut (PCS)':r.pendingCut,'Pending Cut (KG)':r.pendingCutKg??'N/A',
+    'Pending Punch (PCS)':r.pendingPunch,'Pending Punch (KG)':r.pendingPunchKg??'N/A',
+    'Pending Wrapping (PCS)':r.pendingWrap,'Pending Wrapping (KG)':r.pendingWrapKg??'N/A',
+    'Pending Box (PCS)':r.pendingBox,'Pending Box (KG)':r.pendingBoxKg??'N/A',
+    'Complete Box + Crate (PCS)':r.complete,'Complete Box + Crate (KG)':r.completeKg??'N/A',
+    'Unit Weight (KG/PCS)':r.unitWeight??'N/A'
+  }));
+  const sums=['poBalance','pendingCut','pendingPunch','pendingWrap','pendingBox','complete'];
+  const total={Profile:'TOTAL', 'Item Code':'','Length (mm)':''};
+  sums.forEach(k=>{
+    total[`${({poBalance:'PO Balance',pendingCut:'Pending Cut',pendingPunch:'Pending Punch',pendingWrap:'Pending Wrapping',pendingBox:'Pending Box',complete:'Complete Box + Crate'})[k]} (PCS)`]=rows.reduce((a,r)=>a+r[k],0);
+    total[`${({poBalance:'PO Balance',pendingCut:'Pending Cut',pendingPunch:'Pending Punch',pendingWrap:'Pending Wrapping',pendingBox:'Pending Box',complete:'Complete Box + Crate'})[k]} (KG)`]=rows.every(r=>r[`${k}Kg`]!==null)?rows.reduce((a,r)=>a+(r[`${k}Kg`]||0),0):'N/A';
+  });
+  data.push(total);
+  const profile=document.getElementById('totalPoProfileFilter')?.value||'All_Profiles';
+  exportTableToExcel(data,'AIS_Total_PO_Process_Balance',`Total PO Process Balance - ${profile}`);
+}
+function exportTotalPoProductionPlanPdf(){
+  const rows=renderTotalPoProductionPlan(false);
+  if(!rows.length)return showToast('No Total PO process balance rows to print.','warning');
+  const data=rows.map(r=>({
+    'Profile':r.profile,'Item Code':r.itemCode,'Length (mm)':r.length,
+    'PO Balance PCS':r.poBalance,'PO Balance KG':r.poBalanceKg??'N/A',
+    'Pending Cut PCS':r.pendingCut,'Pending Cut KG':r.pendingCutKg??'N/A',
+    'Pending Punch PCS':r.pendingPunch,'Pending Punch KG':r.pendingPunchKg??'N/A',
+    'Pending Wrapping PCS':r.pendingWrap,'Pending Wrapping KG':r.pendingWrapKg??'N/A',
+    'Pending Box PCS':r.pendingBox,'Pending Box KG':r.pendingBoxKg??'N/A',
+    'Complete PCS':r.complete,'Complete KG':r.completeKg??'N/A'
+  }));
+  const profile=document.getElementById('totalPoProfileFilter')?.value||'All Profiles';
+  exportDataToPdf(data,'AIS_Total_PO_Process_Balance','AIS Tracker — Total PO Process Balance',`Filter: ${profile} • PCS and KG by profile, item code and length`);
+}
+
 function renderBalanceWorkTable() {
     try {
         const tbody = document.getElementById('balanceWorkTableBody'); if(!tbody) return;
