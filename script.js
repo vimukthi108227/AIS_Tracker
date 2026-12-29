@@ -9,6 +9,21 @@ let masterChartInstance = null, overallPoChartInstance = null, overallPlChartIns
 let cardboardStockList = [], cardboardOpeningBalances = [], cardboardManualData = [], dailyInstructionsList = [], masterData = [], historyLogs = [], dailyTeamPlans = [], poList = [], shipmentList = [], packingLists = [], rejectLogs = [], recoverLogs = [], recoveryCutLogs = [], recoveryWrapLogs = [];
 let teamPlanActualChartInstance = null, teamPlanWeightChartInstance = null, teamProductionContributionChartInstance = null, teamPlanAchievementChartInstance = null; 
 let globalManualCrates = {};
+// Serialize crate-completion stock transfers. Multiple crate ticks can be queued safely.
+let manualCrateOperationQueue = Promise.resolve();
+let packingShipmentActionBusy = false;
+
+// Safely encode a value for a single-quoted JavaScript string inside an HTML attribute.
+function manualCrateJsArg(value) {
+    return String(value ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
 let stockResetInProgress = false;
 let shipmentStates = {};
 let activePackingMonth = null;
@@ -1010,9 +1025,22 @@ async function savePackingShipmentStates() {
     const jsonStr=JSON.stringify(shipmentStates||{});
     let existing=dailyInstructionsList.find(i=>i.target_user==='SYS_PL_SHIPMENT_STATE');
     try {
-        if(existing) { existing.message=jsonStr; await supabaseClient.from('daily_instructions').update({message:jsonStr}).eq('id',existing.id); }
-        else { const newRec={target_date:new Date().toISOString().split('T')[0],target_user:'SYS_PL_SHIPMENT_STATE',priority:'Normal',message:jsonStr,status:'Completed',action_taken:'System Data'}; const {error}=await supabaseClient.from('daily_instructions').insert([newRec]); if(error) throw error; dailyInstructionsList.push({...newRec,id:-Date.now()}); }
-    } catch(e) { showToast('Shipment status could not be synced.','warning'); }
+        if(existing) {
+            const {error}=await supabaseClient.from('daily_instructions').update({message:jsonStr}).eq('id',existing.id);
+            if(error) throw error;
+            existing.message=jsonStr;
+        } else {
+            const newRec={target_date:new Date().toISOString().split('T')[0],target_user:'SYS_PL_SHIPMENT_STATE',priority:'Normal',message:jsonStr,status:'Completed',action_taken:'System Data'};
+            const {data,error}=await supabaseClient.from('daily_instructions').insert([newRec]).select('id').single();
+            if(error) throw error;
+            dailyInstructionsList.push({...newRec,id:data?.id});
+        }
+        return true;
+    } catch(e) {
+        console.error('Shipment state save failed:',e);
+        showToast(`Shipment status could not be synced: ${e.message||'Database error'}`,'error');
+        return false;
+    }
 }
 function ensurePackingSelection() {
     if (currentUserRole === 'Planner') {
@@ -1046,27 +1074,120 @@ window.setPackingShipment = function(month,container){
 };
 window.completePackingShipment = async function(){
     if(currentUserRole!=='Admin') return showToast('Only Admin can complete a shipment.','error');
+    if(packingShipmentActionBusy) return showToast('A shipment stock operation is already processing. Please wait.','warning');
     ensurePackingSelection();
-    const key=shipmentStateKey(activePackingMonth,activePackingContainer);
-    const records=getPackingContainerRecords(activePackingMonth,activePackingContainer);
+    const month=activePackingMonth, container=activePackingContainer;
+    const records=getPackingContainerRecords(month,container);
     if(!records.length) return showToast('No packing list data found for this container.','warning');
-    const crateIds=[...new Set(records.map(r=>r.crateNo).filter(Boolean))];
-    const completedCrates=crateIds.filter(c=>isManualCrateComplete(c,activePackingContainer)).length;
+    const crateIds=[...new Set(records.map(r=>String(r.crateNo||'').trim()).filter(Boolean))];
+    if(!crateIds.length) return showToast('No crate numbers found in this Packing List.','warning');
+    const completedCrates=crateIds.filter(c=>isManualCrateComplete(c,container,month)).length;
     if(completedCrates<crateIds.length) {
-        showConfirm(`Mark <b>${activePackingContainer}</b> as shipped/completed? ${crateIds.length-completedCrates} crate(s) are not marked Packed.`, async()=>{ await finalizePackingShipment(key); });
-    } else await finalizePackingShipment(key);
+        showConfirm(
+            `Complete <b>${container}</b> and automatically pack all ${crateIds.length} crates? `+
+            `${crateIds.length-completedCrates} crate(s) still need stock transfer from Box Stage to Crate Stage.`,
+            async()=>{ await finalizePackingShipment(month,container); }
+        );
+    } else {
+        await finalizePackingShipment(month,container);
+    }
 };
-async function finalizePackingShipment(key){
-    shipmentStates[key]={completed:true,completedAt:new Date().toISOString(),completedBy:currentUserRole};
-    await savePackingShipmentStates();
-    const next=getNextPackingContainer(activePackingMonth,activePackingContainer);
-    if(next){ activePackingContainer=next; showToast(`${key.split('__')[1]} completed. Now ready for ${next}.`,'success'); }
-    renderPackingListTable(); renderDashboard();
+
+async function finalizePackingShipment(month=activePackingMonth,container=activePackingContainer){
+    if(packingShipmentActionBusy) return false;
+    packingShipmentActionBusy=true;
+    const key=shipmentStateKey(month,container);
+    const previousShipmentState=shipmentStates[key] ? {...shipmentStates[key]} : null;
+    const records=getPackingContainerRecords(month,container);
+    const crateIds=[...new Set(records.map(r=>String(r.crateNo||'').trim()).filter(Boolean))];
+    const newlyCompleted=[];
+    try {
+        if(!records.length||!crateIds.length) throw new Error('No Packing List crate records found for this shipment.');
+        if(isPackingShipmentComplete(month,container)) {
+            showToast(`${container} is already marked as completed.`,'warning');
+            return false;
+        }
+        for(const crateId of crateIds){
+            if(isManualCrateComplete(crateId,container,month)) continue;
+            const ok=await window.toggleManualCrate(crateId,true,month,container,true);
+            if(ok!==true) throw new Error(`Could not complete Crate ${crateId}. Shipment was not finalized; checking and stock transfers are being rolled back where possible.`);
+            newlyCompleted.push(crateId);
+        }
+        shipmentStates[key]={completed:true,completedAt:new Date().toISOString(),completedBy:currentUserRole,crateCount:crateIds.length};
+        const saved=await savePackingShipmentStates();
+        if(!saved) throw new Error('Shipment completion state could not be saved. Reverting the crate transfers made by this attempt.');
+        const next=getNextPackingContainer(month,container);
+        if(next && activePackingMonth===month && activePackingContainer===container) activePackingContainer=next;
+        showToast(`${container} completed. All ${crateIds.length} crates are marked Packed and their PCS are in Crate Stage.`, 'success');
+        renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
+        return true;
+    } catch(e) {
+        console.error('Complete shipment batch failed:',e);
+        if(previousShipmentState) shipmentStates[key]=previousShipmentState;
+        else delete shipmentStates[key];
+        for(const crateId of newlyCompleted.slice().reverse()){
+            const ok=await window.toggleManualCrate(crateId,false,month,container,true);
+            if(ok!==true) console.error(`Automatic rollback could not unmark Crate ${crateId}. Verify this crate's Master Catalog stock before retrying.`);
+        }
+        await savePackingShipmentStates();
+        showToast(e.message||'Shipment completion failed. Check stock and retry.','error');
+        renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
+        return false;
+    } finally {
+        packingShipmentActionBusy=false;
+    }
 }
+
 window.reopenPackingShipment = async function(){
-    if(currentUserRole!=='Admin') return;
-    const key=shipmentStateKey(activePackingMonth,activePackingContainer); delete shipmentStates[key]; await savePackingShipmentStates(); renderPackingListTable(); showToast(`${activePackingContainer} reopened.`,'success');
+    if(currentUserRole!=='Admin') return showToast('Only Admin can reopen a shipment.','error');
+    if(packingShipmentActionBusy) return showToast('A shipment stock operation is already processing. Please wait.','warning');
+    const month=activePackingMonth, container=activePackingContainer;
+    const key=shipmentStateKey(month,container);
+    if(!isPackingShipmentComplete(month,container)) return showToast('This shipment is not marked completed.','warning');
+    const records=getPackingContainerRecords(month,container);
+    const crateIds=[...new Set(records.map(r=>String(r.crateNo||'').trim()).filter(Boolean))];
+    showConfirm(
+        `Reopen <b>${container}</b>? All ${crateIds.length} crate completion ticks for this shipment will be removed and their recorded PCS will move from Crate Stage back to Box Stage.`,
+        async()=>{ await undoPackingShipmentCompletion(month,container,crateIds); }
+    );
 };
+
+async function undoPackingShipmentCompletion(month,container,crateIds){
+    if(packingShipmentActionBusy) return false;
+    packingShipmentActionBusy=true;
+    const key=shipmentStateKey(month,container);
+    const previousShipmentState=shipmentStates[key] ? {...shipmentStates[key]} : null;
+    const unmarked=[];
+    try{
+        for(const crateId of crateIds){
+            if(!isManualCrateComplete(crateId,container,month)) continue;
+            const ok=await window.toggleManualCrate(crateId,false,month,container,true);
+            if(ok!==true) throw new Error(`Could not return stock for Crate ${crateId}. Shipment remains completed; restoring previous crate marks.`);
+            unmarked.push(crateId);
+        }
+        delete shipmentStates[key];
+        const saved=await savePackingShipmentStates();
+        if(!saved) throw new Error('Shipment reopen state could not be saved. Restoring crate completion and stock.');
+        showToast(`${container} reopened. ${unmarked.length} crate(s) were unmarked and their recorded PCS returned to Box Stage.`, 'success');
+        renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
+        return true;
+    }catch(e){
+        console.error('Reopen shipment batch failed:',e);
+        if(previousShipmentState) shipmentStates[key]=previousShipmentState;
+        else shipmentStates[key]={completed:true,completedAt:new Date().toISOString(),completedBy:currentUserRole};
+        for(const crateId of unmarked.slice().reverse()){
+            const ok=await window.toggleManualCrate(crateId,true,month,container,true);
+            if(ok!==true) console.error(`Could not restore completed status for Crate ${crateId}. Verify Box/Crate stock before retrying.`);
+        }
+        await savePackingShipmentStates();
+        showToast(e.message||'Shipment could not be reopened safely.','error');
+        renderPackingListTable(); renderDashboard(); renderProfileSummaryTable(); renderBalanceWorkTable();
+        return false;
+    }finally{
+        packingShipmentActionBusy=false;
+    }
+};
+
 window.printPackingShipment = function(){
     const month=activePackingMonth, container=activePackingContainer, rows=getPackingContainerRecords(month,container);
     if(!rows.length) return showToast('No data to print for this shipment.','warning');
@@ -1111,7 +1232,7 @@ function renderPackingShipmentControls() {
 
     const adminActions = currentUserRole === 'Admin'
       ? (completed
-          ? `<button class="btn" style="background:#64748b" onclick="window.reopenPackingShipment()"><i class="fa-solid fa-rotate-left"></i> Reopen</button>`
+          ? `<button class="btn" style="background:#b45309;color:#fff" onclick="window.reopenPackingShipment()"><i class="fa-solid fa-rotate-left"></i> Undo Shipment / Return to Box</button>`
           : `<button class="btn btn-accent" onclick="window.completePackingShipment()"><i class="fa-solid fa-circle-check"></i> Complete Shipment</button>`)
       : `<span class="pl-readonly-note"><i class="fa-solid fa-eye"></i> Planner view · Read only</span>`;
 
@@ -6537,7 +6658,7 @@ function renderPlAnalytics(filteredPls) {
             html += `
             <div class="crate-card" style="width: 100%; max-width: 900px; margin: 0 auto; ${cardStyle} border-radius: 12px; display: flex; flex-direction: row; overflow: hidden; transition: all 0.3s ease; padding: 0;"> 
                 
-                <div style="width: 110px; min-width: 110px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 2px dashed ${isManualComplete ? '#6ee7b7' : '#e2e8f0'}; padding: 15px; cursor: ${currentUserRole === 'Admin' ? 'pointer' : 'not-allowed'}; background: ${isManualComplete ? 'rgba(16, 185, 129, 0.05)' : 'transparent'}; transition: 0.3s;" onclick="${currentUserRole === 'Admin' ? `window.toggleManualCrate('${crateId}', ${!isManualComplete})` : `showToast('Only Admin can modify this!', 'error')`}">
+                <div style="width: 110px; min-width: 110px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 2px dashed ${isManualComplete ? '#6ee7b7' : '#e2e8f0'}; padding: 15px; cursor: ${currentUserRole === 'Admin' ? 'pointer' : 'not-allowed'}; background: ${isManualComplete ? 'rgba(16, 185, 129, 0.05)' : 'transparent'}; transition: 0.3s;" onclick="${currentUserRole === 'Admin' ? `window.toggleManualCrate('${manualCrateJsArg(crateId)}', ${!isManualComplete}, '${manualCrateJsArg(activePackingMonth)}', '${manualCrateJsArg(activePackingContainer)}')` : `showToast('Only Admin can modify this!', 'error')`}">
                     <div style="width: 45px; height: 45px; border-radius: 50%; border: 2px solid ${isManualComplete ? '#10b981' : '#cbd5e1'}; background: ${isManualComplete ? '#10b981' : 'transparent'}; display: flex; align-items: center; justify-content: center; color: ${isManualComplete ? '#fff' : '#cbd5e1'}; font-size: 22px; transition: 0.3s;">
                         <i class="fa-solid fa-check"></i>
                     </div>
@@ -6894,12 +7015,16 @@ window.undoLastCrateRename = async function() {
 // V6.2: auditable Box -> Crate transfer for manual Packing List completion.
 // Handles duplicate Master Catalog rows for the same Profile / Item / Length,
 // stores row-level movements, and reverses the exact rows on uncheck.
-window.toggleManualCrate = async function(crateId, isChecked) {
-    if (currentUserRole !== 'Admin') return showToast('Only Admin can mark crates as complete!', 'error');
-    if (isAppBusy) return showToast('Another stock operation is in progress. Please try again.', 'warning');
+window.toggleManualCrate = function(crateId, isChecked, monthArg, containerArg, isShipmentBatchOperation=false) {
+    const operation = async function() {
+    if (currentUserRole !== 'Admin') { showToast('Only Admin can mark crates as complete!', 'error'); return false; }
+    if (packingShipmentActionBusy && !isShipmentBatchOperation) { showToast('Shipment completion is processing. Please wait.', 'warning'); return false; }
+    if (isAppBusy) { showToast('Another stock operation is in progress. Please try again.', 'warning'); return false; }
     isAppBusy = true;
 
-    const stateKey = manualCrateKey(crateId, activePackingContainer, activePackingMonth);
+    const operationMonth = String(monthArg ?? activePackingMonth ?? '').trim();
+    const operationContainer = String(containerArg ?? activePackingContainer ?? '').trim();
+    const stateKey = manualCrateKey(crateId, operationContainer, operationMonth);
     const previous = globalManualCrates[stateKey]
         ? JSON.parse(JSON.stringify(globalManualCrates[stateKey])) : null;
     const changedRows = [];
@@ -7024,12 +7149,12 @@ window.toggleManualCrate = async function(crateId, isChecked) {
 
     try {
         if (isChecked) {
-            if (previous) return showToast('This crate is already marked complete. Unmark it first if you need to correct it.', 'warning');
+            if (previous) { showToast('This crate is already marked complete. Unmark it first if you need to correct it.', 'warning'); return false; }
 
-            const crateLines = getPackingContainerRecords(activePackingMonth, activePackingContainer)
+            const crateLines = getPackingContainerRecords(operationMonth, operationContainer)
                 .filter(p => String(p.crateNo||'').trim() === String(crateId||'').trim());
             if (!crateLines.length) {
-                return showToast(`Crate ${crateId}: matching Packing List rows were not found. No completion or stock change was saved.`, 'warning');
+                showToast(`Crate ${crateId}: matching Packing List rows were not found. No completion or stock change was saved.`, 'warning'); return false;
             }
 
             const grouped = new Map();
@@ -7044,7 +7169,7 @@ window.toggleManualCrate = async function(crateId, isChecked) {
                 if (!grouped.has(key)) grouped.set(key,{cat,qty:0});
                 grouped.get(key).qty += qty;
             }
-            if (!grouped.size) return showToast('This crate has no positive whole-PCS quantity to complete.', 'warning');
+            if (!grouped.size) { showToast('This crate has no positive whole-PCS quantity to complete.', 'warning'); return false; }
 
             const movements = [];
             for (const {cat,qty} of grouped.values()) {
@@ -7063,8 +7188,8 @@ window.toggleManualCrate = async function(crateId, isChecked) {
 
             globalManualCrates[stateKey] = {
                 qty:movements.reduce((sum,m)=>sum+Number(m.qty||0),0),
-                month:activePackingMonth,
-                container:activePackingContainer,
+                month:operationMonth,
+                container:operationContainer,
                 crateNo:crateId,
                 completedAt:new Date().toISOString(),
                 stockMovementVersion:2,
@@ -7074,7 +7199,7 @@ window.toggleManualCrate = async function(crateId, isChecked) {
                 throw new Error('Could not save crate completion state. Stock changes will be rolled back.');
             }
         } else {
-            if (!previous) return showToast('This crate is not marked complete.', 'warning');
+            if (!previous) { showToast('This crate is not marked complete.', 'warning'); return false; }
             const movements = Array.isArray(previous.stockMovements) ? previous.stockMovements : [];
             for (const movement of movements) await reverseMovement(movement);
             delete globalManualCrates[stateKey];
@@ -7102,6 +7227,7 @@ window.toggleManualCrate = async function(crateId, isChecked) {
         renderDashboard();
         renderProfileSummaryTable();
         renderBalanceWorkTable();
+        return true;
     } catch (e) {
         console.error('Crate completion stock movement failed:', e);
         if (previous) globalManualCrates[stateKey] = previous;
@@ -7138,9 +7264,16 @@ window.toggleManualCrate = async function(crateId, isChecked) {
             e.message || 'Could not update crate stock safely. Verify the Master Catalog before retrying.',
             'error'
         );
+        return false;
     } finally {
         isAppBusy = false;
     }
+    };
+    const queuedOperation = manualCrateOperationQueue.then(operation, operation);
+    manualCrateOperationQueue = queuedOperation.catch(error => {
+        console.error('Queued crate completion operation failed:', error);
+    });
+    return queuedOperation;
 };
 
 
@@ -7238,7 +7371,7 @@ function renderPackingListTableCore() {
             const isManualComplete=row.status==='Manual Packed';
             const crateBg=isManualComplete?'#ecfdf5':(row.status==='Ready to Pack'?'#f0fdf4':'#fffbeb');
             const crateBorder=isManualComplete?'#86efac':(row.status==='Ready to Pack'?'#bbf7d0':'#fde68a');
-            const manualTickHtml=`<label style="cursor:${currentUserRole==='Admin'?'pointer':'not-allowed'};display:inline-flex;align-items:center;gap:5px;background:${isManualComplete?'#059669':'#fff'};color:${isManualComplete?'#fff':'#475569'};padding:7px 10px;border-radius:8px;font-size:11px;font-weight:800;border:1px solid ${isManualComplete?'#059669':'#cbd5e1'};"><input type="checkbox" onchange="window.toggleManualCrate('${row.crateNo}', this.checked)" ${isManualComplete?'checked':''} ${currentUserRole==='Admin'?'':'disabled'}> Pack</label>`;
+            const manualTickHtml=`<label style="cursor:${currentUserRole==='Admin'?'pointer':'not-allowed'};display:inline-flex;align-items:center;gap:5px;background:${isManualComplete?'#059669':'#fff'};color:${isManualComplete?'#fff':'#475569'};padding:7px 10px;border-radius:8px;font-size:11px;font-weight:800;border:1px solid ${isManualComplete?'#059669':'#cbd5e1'};"><input type="checkbox" onchange="window.toggleManualCrate('${manualCrateJsArg(row.crateNo)}', this.checked, '${manualCrateJsArg(activePackingMonth)}', '${manualCrateJsArg(activePackingContainer)}')" ${isManualComplete?'checked':''} ${currentUserRole==='Admin'?'':'disabled'}> Pack</label>`;
             const firstItem=(row.profiles||[])[0];
             const editBtn=(currentUserRole==='Admin' && firstItem)
                 ? `<button class="btn" style="background:#0284c7;padding:7px 10px;font-size:11px;border-radius:8px;" onclick="openGenericEdit('packing_list', ${firstItem.id}, {pcs_qty: '${firstItem.pcsQty}', crate_no: '${firstItem.crateNo}'})"><i class="fa-solid fa-pen"></i></button>`
