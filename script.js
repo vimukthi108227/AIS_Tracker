@@ -13962,10 +13962,97 @@ function renderOutsourceTables(){
     const foot=document.getElementById(footId);
     if(foot)foot.innerHTML=list.length?`<tr><th colspan="6">TOTAL ${id==='outsourceOutBody'?'OUT':'IN'}</th><th>${qtySum(list).toLocaleString()} PCS</th><th>${fmt(weightSum(list))} KG</th><th></th><th></th></tr>`:'';
   };
-  renderTx(out,'outsourceOutBody','outsourceOutFoot');renderTx(ins,'outsourceInBody','outsourceInFoot');
+  renderOutsourceTransactionView('OUT',out,renderTx);
+  renderOutsourceTransactionView('IN',ins,renderTx);
 }
 
 
+
+
+function getOutsourceTransactionFilterRows(direction){
+  const prefix=String(direction).toUpperCase()==='OUT'?'out':'in';
+  const gate=(document.getElementById(`${prefix}TxGatePass`)?.value||'').trim().toLowerCase();
+  const profile=document.getElementById(`${prefix}TxProfile`)?.value||'';
+  const item=document.getElementById(`${prefix}TxItem`)?.value||'';
+  return (outsourceRecords||[]).filter(r=>String(r.direction||'').toUpperCase()===String(direction).toUpperCase())
+    .filter(r=>!gate||String(r.gate_pass_no||'').toLowerCase().includes(gate))
+    .filter(r=>!profile||String(r.profile||'')===profile)
+    .filter(r=>!item||String(r.item_code||'')===item)
+    .sort((a,b)=>String(b.txn_date).localeCompare(String(a.txn_date))||Number(b.id)-Number(a.id));
+}
+function renderOutsourceTransactionView(direction, sourceRows, renderTx){
+  const isOut=String(direction).toUpperCase()==='OUT',prefix=isOut?'out':'in';
+  const all=(sourceRows||outsourceRecords||[]).filter(r=>String(r.direction||'').toUpperCase()===String(direction).toUpperCase());
+  const profileEl=document.getElementById(`${prefix}TxProfile`),itemEl=document.getElementById(`${prefix}TxItem`);
+  const selectedProfile=profileEl?.value||'',selectedItem=itemEl?.value||'';
+  if(profileEl){
+    const profiles=[...new Set(all.map(r=>String(r.profile||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    profileEl.innerHTML='<option value="">All profiles</option>'+profiles.map(v=>`<option value="${outsourceEsc(v)}">${outsourceEsc(v)}</option>`).join('');
+    profileEl.value=profiles.includes(selectedProfile)?selectedProfile:'';
+  }
+  if(itemEl){
+    const items=[...new Set(all.filter(r=>!profileEl?.value||String(r.profile||'')===profileEl.value).map(r=>String(r.item_code||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    itemEl.innerHTML='<option value="">All item codes</option>'+items.map(v=>`<option value="${outsourceEsc(v)}">${outsourceEsc(v)}</option>`).join('');
+    itemEl.value=items.includes(selectedItem)?selectedItem:'';
+  }
+  const filtered=getOutsourceTransactionFilterRows(direction);
+  const bodyId=isOut?'outsourceOutBody':'outsourceInBody',footId=isOut?'outsourceOutFoot':'outsourceInFoot';
+  const count=document.getElementById(`${prefix}TxCount`);
+  if(count)count.textContent=`Showing ${filtered.length.toLocaleString()} of ${all.length.toLocaleString()} records`;
+  if(typeof renderTx==='function'){renderTx(filtered,bodyId,footId);return filtered;}
+  const fmt=n=>Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  const qtySum=list=>list.reduce((s,r)=>s+(Number(r.qty_pcs)||0),0);
+  const weightSum=list=>list.reduce((s,r)=>s+getOutsourceRecordWeight(r),0);
+  const body=document.getElementById(bodyId);
+  if(body)body.innerHTML=filtered.length?filtered.map(r=>`<tr>
+    <td>${outsourceEsc(r.txn_date)}</td><td>${outsourceEsc(r.gate_pass_no)}</td><td>${outsourceEsc(r.outsource_location)}</td>
+    <td>${outsourceEsc(r.profile)}</td><td>${outsourceEsc(r.item_code)}</td><td>${Number(r.length_mm).toLocaleString()}</td>
+    <td style="font-weight:900">${Number(r.qty_pcs).toLocaleString()}</td><td class="outsource-kg-cell">${fmt(getOutsourceRecordWeight(r))}</td><td>${outsourceEsc(r.note||'')}</td>
+    <td>${currentUserRole==='Admin'?`<button type="button" class="btn btn-danger outsource-delete-btn" onclick="${isOut?'deleteOutsourceOutRecord':'deleteOutsourceInRecord'}('${String(r.id).replace(/'/g,'')}')" title="Delete incorrect record"><i class="fa-solid fa-trash"></i> Delete</button>`:'<span class="ais-readonly-pill"><i class="fa-solid fa-lock"></i> View only</span>'}</td></tr>`).join(''):`<tr><td colspan="10">No matching ${direction} records.</td></tr>`;
+  const foot=document.getElementById(footId);
+  if(foot)foot.innerHTML=filtered.length?`<tr><th colspan="6">FILTERED TOTAL ${direction}</th><th>${qtySum(filtered).toLocaleString()} PCS</th><th>${fmt(weightSum(filtered))} KG</th><th></th><th></th></tr>`:'';
+  return filtered;
+}
+function clearOutsourceTransactionFilters(direction){
+  const prefix=String(direction).toUpperCase()==='OUT'?'out':'in';
+  [`${prefix}TxGatePass`,`${prefix}TxProfile`,`${prefix}TxItem`].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  renderOutsourceTransactionView(direction);
+}
+
+function printOutsourceTransactions(direction){
+  const rows=getOutsourceTransactionFilterRows(direction);
+  if(!rows.length)return showToast(`No matching ${direction} transactions to print.`,'warning');
+  const title=`AIS Tracker — Outsource ${String(direction).toUpperCase()} Transactions`;
+  const body=rows.map(r=>`<tr>
+    <td>${outsourceEsc(r.txn_date)}</td><td>${outsourceEsc(r.gate_pass_no)}</td><td>${outsourceEsc(r.outsource_location)}</td>
+    <td>${outsourceEsc(r.profile)}</td><td>${outsourceEsc(r.item_code)}</td><td>${Number(r.length_mm).toLocaleString()}</td>
+    <td>${Number(r.qty_pcs).toLocaleString()}</td><td>${Number(getOutsourceRecordWeight(r)).toFixed(2)}</td><td>${outsourceEsc(r.note||'')}</td>
+  </tr>`).join('');
+  const popup=window.open('','_blank','width=1200,height=800');
+  if(!popup)return showToast('Please allow pop-ups to print the filtered transaction list.','warning');
+  popup.document.write(`<!doctype html><html><head><title>${title}</title><style>
+    body{font-family:Arial,sans-serif;padding:20px;color:#183447}h2{color:#075e63;margin:0 0 6px}p{color:#64748b;font-size:12px}
+    table{width:100%;border-collapse:collapse;font-size:11px;margin-top:18px}th{background:#0f766e;color:white;padding:9px 7px;text-align:left}
+    td{border:1px solid #d7e1e5;padding:8px 7px}tr:nth-child(even){background:#f1f6f8}
+    @media print{body{padding:0}@page{size:landscape;margin:10mm}}
+  </style></head><body><h2>${title}</h2><p>${rows.length} filtered record(s) • Printed ${new Date().toLocaleString()}</p>
+  <table><thead><tr><th>Date</th><th>Gate Pass No.</th><th>Location</th><th>Profile</th><th>Item Code</th><th>Length (mm)</th><th>Qty (PCS)</th><th>Weight (KG)</th><th>Note</th></tr></thead><tbody>${body}</tbody></table>
+  <script>window.onload=function(){window.focus();window.print();};<\/script></body></html>`);
+  popup.document.close();
+}
+
+function exportOutsourceTransactions(direction,format){
+  const rows=getOutsourceTransactionFilterRows(direction);
+  if(!rows.length)return showToast(`No matching ${direction} transactions to export.`,'warning');
+  const data=rows.map(r=>({'Date':r.txn_date,'Gate Pass No.':r.gate_pass_no,'Location':r.outsource_location,'Profile':r.profile,'Item Code':r.item_code,'Length (mm)':Number(r.length_mm),'Qty (PCS)':Number(r.qty_pcs),'Weight (KG)':Number(getOutsourceRecordWeight(r)),'Note':r.note||''}));
+  const prefix=String(direction).toUpperCase();
+  const p=prefix==='OUT'?'out':'in';
+  const summary=[document.getElementById(`${p}TxGatePass`)?.value?`Gate Pass: ${document.getElementById(`${p}TxGatePass`).value}`:'',
+    document.getElementById(`${p}TxProfile`)?.value?`Profile: ${document.getElementById(`${p}TxProfile`).value}`:'',
+    document.getElementById(`${p}TxItem`)?.value?`Item: ${document.getElementById(`${p}TxItem`).value}`:''].filter(Boolean).join(' | ')||'All transactions';
+  if(String(format).toLowerCase()==='excel')exportTableToExcel(data,`AIS_Outsource_${prefix}_Transactions`,`Outsource ${prefix}`);
+  else exportDataToPdf(data,`AIS_Outsource_${prefix}_Transactions`,`AIS Tracker — Outsource ${prefix} Transactions`,`${summary} • ${rows.length} record(s)`);
+}
 
 /* ===== V5.1 SAFE UNDO + OUTSOURCE CORRECTION =====
    Uses the existing AIS in-session Undo stack. No schema migration is required. */

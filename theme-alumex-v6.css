@@ -314,3 +314,13 @@ html, body {
 .total-po-weight-notice{padding:9px 12px;margin:0 0 10px;border:1px solid #f3d08b;border-radius:8px;background:#fff7e6;color:#92400e;font-size:11px;font-weight:700}
 .total-po-footnote{margin:12px 2px 0;color:var(--text-muted);font-size:10px;line-height:1.6}
 @media(max-width:760px){.total-po-kpis{grid-template-columns:repeat(2,minmax(130px,1fr))}.total-po-filterbar span{width:100%;margin-left:0}.total-po-actions{width:100%}.total-po-actions .btn{flex:1}}
+
+/* Outsource IN / OUT transaction filters and exports */
+.outsource-tx-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.outsource-tx-heading h3{margin:0}
+.outsource-tx-actions{display:flex;gap:7px;flex-wrap:wrap}
+.outsource-tx-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:12px;margin:0 0 12px;border:1px solid #c7e4df;border-radius:10px;background:linear-gradient(100deg,rgba(13,148,136,.07),rgba(59,130,246,.035))}
+.outsource-tx-filters label{display:flex;flex-direction:column;gap:5px;min-width:170px;color:var(--text-muted);font-size:11px;font-weight:850}
+.outsource-tx-filters input,.outsource-tx-filters select{min-height:36px;padding:7px 10px;border:1px solid #cbd9df;border-radius:8px;background:var(--card-bg,#fff);color:var(--text-color,#183447);font:inherit;font-weight:700}
+.outsource-tx-filters .outsource-tx-count{margin-left:auto;padding:8px 0;color:#0f766e;font-size:11px;font-weight:850}
+@media(max-width:700px){.outsource-tx-filters label{width:100%;min-width:100%}.outsource-tx-filters button{width:100%}.outsource-tx-actions{width:100%}.outsource-tx-actions .btn{flex:1}}

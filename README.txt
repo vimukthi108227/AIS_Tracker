@@ -58,3 +58,10 @@ Packing List — Shipment-wide crate completion and undo (2026-12-29)
 Important:
 - Historical manual completion records created by an older build that do not contain stockMovements cannot be safely reversed automatically, because the exact original row-level PCS movement was not recorded. Such records are retained and the existing handler warns before clearing them. Verify those legacy crates manually before undoing them.
 - This package has been syntax-checked and the batch complete/undo workflow has been tested with simulated stock movements. Live Supabase testing is still required before production use.
+
+
+Outsource IN / OUT transaction filters (2026-12-30)
+- Separate filters on OUT Transactions and IN Transactions: Gate Pass No. (text search), Profile and Item Code.
+- Each table has independent Clear, Excel, PDF and browser Print actions.
+- Table totals update to the filtered records. Excel/PDF/Print export only the filtered rows.
+- Filtering is client-side over existing loaded outsource_records. No database rows or schema are changed.
